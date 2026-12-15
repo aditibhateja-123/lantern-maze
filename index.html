@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#07090E" />
+  <meta name="description" content="Lantern Maze: carry the light, stay out of sight. A turn-based stealth puzzle with an AI guard." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Lantern Maze" />
+  <title>Lantern Maze</title>
+  <link rel="stylesheet" href="styles.css?v=2" />
+</head>
+<body>
+  <main class="app">
+
+    <!-- Welcome screen: rules, visual key, controls -->
+    <section id="screen-title" class="screen" aria-labelledby="title-heading">
+      <header class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64"><path d="M26 8h12M22 14h20l3 8H19l3-8z M20 22h24l-5 30H25l-5-30z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="32" cy="36" r="6" fill="currentColor"/></svg>
+        </div>
+        <h1 id="title-heading">Lantern Maze</h1>
+        <p class="tagline">Carry the light. Stay out of sight.</p>
+      </header>
+
+      <ul class="key" aria-label="How to play">
+        <li><span class="swatch sw-lantern" aria-hidden="true"></span><span><strong>This is you.</strong> Your lantern lights the tiles around you.</span></li>
+        <li><span class="swatch sw-exit" aria-hidden="true"></span><span><strong>Get to the door</strong> to reach the next level.</span></li>
+        <li><span class="swatch sw-seen" aria-hidden="true"></span><span><strong>Red tiles:</strong> a guard can see you there.</span></li>
+        <li><span class="swatch sw-shadow" aria-hidden="true"></span><span><strong>Dark stripes:</strong> hide here. Guards can't see you.</span></li>
+        <li><span class="swatch sw-out" aria-hidden="true"></span><span><strong>Blow out the lantern</strong> to hide anywhere for 5 steps. You'll barely see.</span></li>
+        <li><span class="swatch sw-coin" aria-hidden="true"></span><span><strong>Coins</strong> give you points.</span></li>
+      </ul>
+
+      <p class="rules">When you move, the guards move. If one spots you, it calls the others, and they learn your tricks. You have <strong>3 lives</strong>.</p>
+
+      <p class="rules">Earn up to <strong>3 stars</strong> per level: escape, grab every coin, never get caught.</p>
+
+      <div class="title-foot">
+        <p class="best">Best score <span id="best">0</span></p>
+        <button id="start" class="btn primary wide" type="button">Start</button>
+        <p class="player-line">
+          <span>Playing as <strong id="player-name">Guest</strong></span>
+          <button id="change-name" class="link-btn" type="button">Change</button>
+          <button id="give-feedback" class="link-btn" type="button">Feedback</button>
+        </p>
+      </div>
+    </section>
+
+    <!-- Game screen -->
+    <section id="screen-game" class="screen" aria-label="Game" hidden>
+      <header class="hud">
+        <div class="hud-title">
+          <div>
+            <h2 id="level-name">Dusk Alley</h2>
+            <p id="level-count" class="sub">Level 1 of 3</p>
+          </div>
+          <button id="sound" class="icon-btn" type="button" aria-label="Sound" aria-pressed="true"></button>
+        </div>
+        <dl class="stats">
+          <div class="stat">
+            <dt>Lives</dt>
+            <dd id="lives" class="lives" aria-live="polite"></dd>
+          </div>
+          <div class="stat">
+            <dt>Coins</dt>
+            <dd id="coins">0 / 0</dd>
+          </div>
+          <div class="stat">
+            <dt>Score</dt>
+            <dd id="score">0</dd>
+          </div>
+        </dl>
+      </header>
+
+      <div class="board-wrap">
+        <div id="frame" class="board-frame">
+          <div id="board" class="board" role="grid" aria-label="Maze. Swipe, tap a tile next to you, or use the arrows to move."></div>
+          <div id="actors" class="actors"></div>
+        </div>
+      </div>
+
+      <p id="message" class="message" role="status" aria-live="polite"></p>
+
+      <div class="controls-row">
+        <div class="dpad" role="group" aria-label="Move">
+          <button class="dpad-btn up" data-dir="up" type="button" aria-label="Move up">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5l7 8H5z" fill="currentColor"/></svg>
+          </button>
+          <button class="dpad-btn left" data-dir="left" type="button" aria-label="Move left">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l8-7v14z" fill="currentColor"/></svg>
+          </button>
+          <button class="dpad-btn right" data-dir="right" type="button" aria-label="Move right">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12l-8 7V5z" fill="currentColor"/></svg>
+          </button>
+          <button class="dpad-btn down" data-dir="down" type="button" aria-label="Move down">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19l-7-8h14z" fill="currentColor"/></svg>
+          </button>
+        </div>
+        <div class="side-actions">
+          <button id="lantern" class="btn lantern-btn" type="button" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M8 6h8l1 3H7l1-3zM7 9h10l-1.5 9h-7L7 9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 12v3" stroke="currentColor" stroke-width="2"/></svg>
+            <span class="lantern-label">Blow out</span>
+            <span class="lantern-count" aria-hidden="true">5</span>
+          </button>
+          <button id="restart-level" class="btn ghost" type="button">Restart</button>
+          <button id="menu" class="btn ghost" type="button">Menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dialogs: level intro, level clear, game over -->
+    <div id="overlay" class="overlay" hidden>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="overlay-title" aria-describedby="overlay-body">
+        <div id="overlay-stars" class="stars" hidden></div>
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-body" class="sheet-body"></p>
+        <div id="overlay-form" hidden></div>
+        <ul id="overlay-goals" class="goals" hidden></ul>
+        <div id="overlay-actions" class="sheet-actions"></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="track.js?v=2"></script>
+  <script src="levels.js?v=2"></script>
+  <script src="ai.js?v=2"></script>
+  <script src="game.js?v=2"></script>
+</body>
+</html>
