@@ -214,7 +214,9 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?")[0]
         # Testers' data is only shown through /results, never as raw files.
-        if path.startswith(("/data", "/.git", "/server.py")):
+        # Results stay on this computer: hide them from a public tunnel link.
+        public = self.headers.get("Cf-Connecting-Ip") or self.headers.get("X-Forwarded-For")
+        if path.startswith(("/data", "/.git", "/server.py")) or (public and path.startswith("/results")):
             self.send_error(404)
             return
         if path in ("/results", "/results/"):
