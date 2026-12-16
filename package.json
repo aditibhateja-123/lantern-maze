@@ -1,0 +1,8 @@
+{
+  "name": "lantern-maze",
+  "private": true,
+  "description": "Lantern Maze: a phone stealth puzzle game. The game itself needs no build; this file only lists what the Vercel play-test endpoints use.",
+  "dependencies": {
+    "@vercel/blob": "^2.9.0"
+  }
+}

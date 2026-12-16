@@ -99,7 +99,7 @@ function page(players, fb, key) {
   const count = (v) => fb.filter((r) => r['Guards felt'] === v).length;
   const guards = ['Too easy', 'Just right', 'Too hard'].map((v) => `${v}: ${count(v)}`).join(' · ');
   const k = encodeURIComponent(key);
-  const note = hasStore() ? '' : '<p class="warn">No database is connected yet, so nothing is being saved. Connect Upstash Redis in the Vercel project’s Storage tab, then redeploy.</p>';
+  const note = hasStore() ? '' : '<p class="warn">No storage is connected yet, so nothing is being saved. Connect a Blob store in the Vercel project’s Storage tab, then redeploy.</p>';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
