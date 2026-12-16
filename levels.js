@@ -25,8 +25,9 @@ const LEVELS = [
   {
     name: 'Night Patrol',
     intro: 'Two guards. If one spots you, it radios the other.',
-    sightRange: 4,
-    alertTurns: 5,
+    // Eased after play-tests (Dec 16): every tester ran out of lives here.
+    sightRange: 3,
+    alertTurns: 3,
     guardSpeed: 1,
     map: [
       '#########',
@@ -34,7 +35,7 @@ const LEVELS = [
       '#.#.###.#',
       '#.#...#C#',
       '#S#.#.#.#',
-      '#...#...#',
+      '#...#..S#',
       '###.#.###',
       '#C..S...#',
       '#.###.#.#',
