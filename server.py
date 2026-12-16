@@ -95,7 +95,6 @@ def players_summary():
             "Won": "Yes" if p["wins"] else "No",
             "Times caught": p["caught"],
             "Lantern blow-outs": p["lantern"],
-            "Device": p["device"],
         })
     rows.sort(key=lambda r: r["First played"])
     return rows

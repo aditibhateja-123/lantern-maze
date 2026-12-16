@@ -54,7 +54,6 @@ function playersSummary(events) {
       'Won': p.wins ? 'Yes' : 'No',
       'Times caught': p.caught,
       'Lantern blow-outs': p.lantern,
-      'Device': p.device,
     }));
 }
 
