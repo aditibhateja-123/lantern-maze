@@ -828,7 +828,16 @@ p {
   min-width: 0;
   flex: 1;
   max-width: 180px;
+  grid-template-columns: 1fr 1fr;
 }
+
+.side-actions > .btn { grid-column: 1 / -1; }
+.side-actions > .rewind-btn,
+.side-actions > .smoke-btn,
+.side-actions > #restart-level,
+.side-actions > #menu { grid-column: auto; padding: 0 8px; gap: 6px; }
+.rewind-btn span:not(.lantern-count),
+.smoke-btn span:not(.lantern-count) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 /* ---------- Overlay sheet ---------- */
 .overlay {
@@ -1332,6 +1341,87 @@ p {
 }
 
 .ai-hint[hidden] { display: none; }
+
+
+/* Smoke bomb, badges, daily challenge */
+.smoke-btn[hidden] { display: none; }
+
+.board-frame.is-smoke {
+  box-shadow: 0 0 0 2px rgba(180, 190, 210, 0.5), 0 0 40px rgba(180, 190, 210, 0.25);
+}
+
+.board-frame.is-smoke::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle at 50% 50%, rgba(190, 200, 220, 0.22), rgba(190, 200, 220, 0.08));
+  pointer-events: none;
+}
+
+.btn.daily {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  padding: 8px 12px;
+  line-height: 1.15;
+}
+
+.btn.daily small {
+  color: var(--muted);
+  font: 500 0.78rem/1 var(--body);
+}
+
+
+.best-row .link-btn span { color: var(--lantern); font-variant-numeric: tabular-nums; }
+
+.badge-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.badge {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--night-2);
+  color: var(--muted);
+}
+
+.badge strong { display: block; color: var(--text); }
+.badge small { display: block; font-size: 0.82rem; }
+
+.badge-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px dashed var(--night-3);
+  font-weight: 800;
+  color: var(--night-0);
+}
+
+.badge.on { color: var(--text); }
+.badge.on .badge-mark { background: var(--lantern); border: 0; }
+
+.rewind-btn[hidden] { display: none; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
 
 /* ---------- Small screens ---------- */
 @media (max-width: 360px) {

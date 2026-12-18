@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Lantern Maze" />
   <title>Lantern Maze</title>
-  <link rel="stylesheet" href="styles.css?v=8" />
+  <link rel="stylesheet" href="styles.css?v=15" />
 </head>
 <body>
   <main class="app">
@@ -32,22 +32,25 @@
         <li><span class="swatch sw-coin" aria-hidden="true"></span><span><strong>Coins</strong> give you points.</span></li>
       </ul>
 
-      <p class="rules">When you move, the guards move. If one spots you, it calls the others, and they learn your tricks. You have <strong>3 lives</strong>.</p>
+      <p class="rules">Guards move when you move. A guard that spots you calls the others. You have <strong>3 lives</strong> and can earn up to <strong>3 stars</strong> per level: escape, grab every coin, never get caught.</p>
 
-      <p class="rules">Earn up to <strong>3 stars</strong> per level: escape, grab every coin, never get caught.</p>
-
-      <p class="rules"><strong>AI mode:</strong> 5 levels. The AI builds a new maze every level and checks that you can escape it. The AI guesses your next move and shows it as an arrow. Move differently to outsmart it and earn bonus points.</p>
+      <p class="rules"><strong>AI Mode:</strong> 5 mazes built by the AI, ending with a boss. The AI guesses your next move and shows it as an amber arrow. Go another way for bonus points.</p>
 
       <div class="title-foot">
         <div class="best-row">
           <p class="best">Best score <span id="best">0</span></p>
+          <button id="badges" class="link-btn" type="button">Badges <span id="badge-count">0/8</span></button>
           <button id="ai-report" class="link-btn" type="button">My AI report</button>
         </div>
+        <button id="start" class="btn primary wide" type="button">Start</button>
         <div class="start-row">
-          <button id="start" class="btn primary" type="button">Start</button>
           <button id="start-endless" class="btn ghost endless" type="button" aria-describedby="best-depth">
             <span>AI Mode</span>
             <small id="best-depth">New</small>
+          </button>
+          <button id="start-daily" class="btn ghost endless" type="button" aria-describedby="daily-best">
+            <span>Daily maze</span>
+            <small id="daily-best">Same for everyone</small>
           </button>
         </div>
         <p class="player-line">
@@ -115,6 +118,16 @@
             <span class="lantern-label">Blow out</span>
             <span class="lantern-count" aria-hidden="true">5</span>
           </button>
+          <button id="rewind" class="btn lantern-btn rewind-btn" type="button" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12" transform="translate(0 -3)" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Rewind</span>
+            <span class="lantern-count rewind-count" aria-hidden="true">2</span>
+          </button>
+          <button id="smoke" class="btn lantern-btn smoke-btn" type="button" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17a4 4 0 1 1 1-7.9A5 5 0 0 1 17.5 10 3.5 3.5 0 0 1 17 17H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+            <span class="smoke-label">Smoke</span>
+            <span class="lantern-count smoke-count" aria-hidden="true">0</span>
+          </button>
           <button id="restart-level" class="btn ghost" type="button">Restart</button>
           <button id="menu" class="btn ghost" type="button">Menu</button>
         </div>
@@ -134,11 +147,11 @@
     </div>
   </main>
 
-  <script src="track.js?v=8"></script>
-  <script src="levels.js?v=8"></script>
-  <script src="ai.js?v=8"></script>
-  <script src="solver.js?v=8"></script>
-  <script src="endless.js?v=8"></script>
-  <script src="game.js?v=8"></script>
+  <script src="track.js?v=15"></script>
+  <script src="levels.js?v=15"></script>
+  <script src="ai.js?v=15"></script>
+  <script src="solver.js?v=15"></script>
+  <script src="endless.js?v=15"></script>
+  <script src="game.js?v=15"></script>
 </body>
 </html>

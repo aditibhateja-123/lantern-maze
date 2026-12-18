@@ -94,11 +94,20 @@ function openNeighbours(grid, r, c) {
 // ---------------------------------------------------------------------------
 // Director: how hard should the next level be?
 // ---------------------------------------------------------------------------
+const BOSS_DEPTH = 5;
+
 const Director = {
   START_SKILL: 0.35,
 
   // Level settings from how deep you are and how well you are doing.
   params(depth, skill) {
+    if (depth === BOSS_DEPTH) {
+      // The last level of an AI run is a boss: three guards that hunt as a team.
+      return {
+        rows: 11, cols: 9, guards: 3, sight: 4, alertTurns: 4, speed: 0.5, iq: 3,
+        loops: 4, coins: 4, shadows: 4, boss: true,
+      };
+    }
     return {
       rows: depth <= 2 ? 9 : 11,
       cols: 9,
@@ -233,7 +242,8 @@ function buildCandidate(rng, depth, p) {
   void mark;
 
   return {
-    name: `${AREA_NAMES[(depth - 1) % AREA_NAMES.length]} ${depth}`,
+    name: p.boss ? "The Warden's Vault" : `${AREA_NAMES[(depth - 1) % AREA_NAMES.length]} ${depth}`,
+    boss: !!p.boss,
     intro: '',
     sightRange: p.sight,
     alertTurns: p.alertTurns,
@@ -274,7 +284,7 @@ function generateLevel(seed, depth, skill) {
 
 function introFor(def) {
   const n = def.guards.length;
-  const bits = [`${n} ${n === 1 ? 'guard' : 'guards'}.`];
+  const bits = def.boss ? ['BOSS LEVEL. The Warden and two guards guard the vault.'] : [`${n} ${n === 1 ? 'guard' : 'guards'}.`];
   if (def.iq >= 3 && n >= 2) bits.push('They hunt as a team: one chases, one blocks the door.');
   else if (def.iq >= 2) bits.push('The guard studies how you move and cuts you off.');
   return bits.join(' ');
