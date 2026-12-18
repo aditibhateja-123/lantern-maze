@@ -107,6 +107,7 @@ function page(players, fb, key) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta http-equiv="refresh" content="20">
 <title>Lantern Maze · Play-test results</title>
 <style>
   :root { color-scheme: dark; }

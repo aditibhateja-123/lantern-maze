@@ -30,6 +30,11 @@ window.Track = (() => {
 
   function setName(value) {
     const clean = String(value || '').trim().slice(0, 40);
+    // A different name on the same phone is a different person, so give them their own row.
+    if (clean && clean !== name()) {
+      player = randomId();
+      localStorage.setItem(PLAYER_KEY, player);
+    }
     if (clean) localStorage.setItem(NAME_KEY, clean);
     return clean;
   }

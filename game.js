@@ -178,7 +178,8 @@
   }
   function loadSkill() {
     const v = Number(localStorage.getItem(SKILL_KEY));
-    return Number.isFinite(v) && v >= 0.05 && v <= 0.98 ? v : Director.START_SKILL;
+    // Every run starts gentle. Level 1 is never harder than 'Steady', even after a great run.
+    return Number.isFinite(v) && v >= 0.05 && v <= 0.98 ? Math.min(v, 0.45) : Director.START_SKILL;
   }
   window.addEventListener('pagehide', saveModel);
   document.addEventListener('visibilitychange', () => { if (document.hidden) saveModel(); });
@@ -958,7 +959,7 @@
   }
 
   // Ask for the player's name, then carry on.
-  function askName(then, onBack) {
+  function askName(then, onBack, fresh) {
     const form = el(`<form class="form" novalidate>
       <label class="field">
         <span class="field-label">Your name</span>
@@ -972,7 +973,7 @@
     </form>`);
     const input = form.elements.player;
     const error = form.querySelector('.field-error');
-    input.value = Track.name();
+    input.value = fresh ? '' : Track.name();
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       if (!Track.setName(input.value)) {
@@ -986,7 +987,7 @@
     });
     if (onBack) form.querySelector('[data-back]').addEventListener('click', onBack);
     showOverlay({
-      title: 'Who is playing?',
+      title: fresh ? 'Welcome! Who is playing?' : 'Who is playing?',
       body: 'Your name goes next to your score, so I know who tested the game.',
       form,
       actions: [],
@@ -1063,7 +1064,7 @@
       const direct = () => setTimeout(() => resolve(generateLevel(seed, depth, skill)), 30);
       if (!window.Worker) { direct(); return; }
       try {
-        if (!genWorker) genWorker = new Worker('gen-worker.js?v=18');
+        if (!genWorker) genWorker = new Worker('gen-worker.js?v=20');
         const w = genWorker;
         const timer = setTimeout(() => { w.terminate(); genWorker = null; direct(); }, 20000);
         w.onmessage = (e) => { clearTimeout(timer); resolve(e.data); };
@@ -1327,4 +1328,9 @@
   renderSoundButton();
   ui.best.textContent = String(getBest());
   showTitle();
+  // Everyone who opens the link is asked for their name first (once per visit).
+  if (!sessionStorage.getItem('lanternmaze_hello')) {
+    sessionStorage.setItem('lanternmaze_hello', '1');
+    askName(hideOverlay, null, true);
+  }
 })();
