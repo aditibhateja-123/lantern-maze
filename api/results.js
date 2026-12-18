@@ -66,7 +66,6 @@ function feedbackRows(feedback) {
     const a = f.answers || {};
     return {
       'Name': f.name || '(no name)',
-      'When': ist(f.received),
       'Fun (1-5)': a.fun || '',
       'Rules clear': a.rules || '',
       'Guards felt': a.guards || '',
