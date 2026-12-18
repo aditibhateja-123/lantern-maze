@@ -521,6 +521,7 @@
     renderActors(snap);
 
     ui.levelName.textContent = lv.def.name;
+    $('#ai-hint').hidden = !(isEndless() && run && run.phase === 'ready' && model.confident());
     ui.levelCount.textContent = isEndless()
       ? `Level ${lv.depth} of ${AI_LEVELS} · ${lv.skillLabel} AI`
       : `Level ${lv.index + 1} of ${LEVELS.length}`;
@@ -627,7 +628,7 @@
           if (key === guessKey) {
             cell.classList.add('ai-guess');
             cell.dataset.dir = guessDir;
-            cell.setAttribute('aria-label', `The AI expects you to go ${guessDir} (avoid it to outsmart it)`);
+            cell.setAttribute('aria-label', `Trap: the AI expects you to go ${guessDir}. Avoid it.`);
           }
         }
         frag.appendChild(cell);
@@ -765,7 +766,7 @@
     showOverlay({
       title: lv.def.name,
       body: (isEndless()
-        ? `Level ${lv.depth} of ${AI_LEVELS}. ${lv.def.intro}\n\nThe AI built this maze and checked that there is a way out. The cyan arrow is the AI's guess of your next move: go a different way to outsmart it and score bonus points. Dotted marks show where a guard is heading.`
+        ? `Level ${lv.depth} of ${AI_LEVELS}. ${lv.def.intro}\n\nThe AI built this maze and checked that there is a way out. The amber arrow is NOT a hint. It is where the AI thinks you will go, so the guards wait there. Go a different way to outsmart it and score bonus points. Dotted marks show where a guard is heading.`
         : `Level ${lv.index + 1} of ${LEVELS.length}. ${lv.def.intro}`) +
         (lv.learned ? '\n\nThe guards have learned that you hide in the dark. When they lose you, they will check the dark tiles nearby.' : ''),
       goals: [['Escape', false], ['Grab every coin', false], ['Never get caught', false]],
@@ -894,7 +895,7 @@
       const direct = () => setTimeout(() => resolve(generateLevel(seed, depth, skill)), 30);
       if (!window.Worker) { direct(); return; }
       try {
-        if (!genWorker) genWorker = new Worker('gen-worker.js?v=7');
+        if (!genWorker) genWorker = new Worker('gen-worker.js?v=8');
         const w = genWorker;
         const timer = setTimeout(() => { w.terminate(); genWorker = null; direct(); }, 20000);
         w.onmessage = (e) => { clearTimeout(timer); resolve(e.data); };
