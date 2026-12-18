@@ -7,6 +7,7 @@
   const BEST_DEPTH_KEY = 'lanternmaze_best_depth';
   const MODEL_KEY = 'lanternmaze_model';
   const SKILL_KEY = 'lanternmaze_skill';
+  const AI_LEVELS = 5; // an AI run is 5 levels long
   const SOUND_KEY = 'lanternmaze_sound';
   const MAX_LIVES = 3;
   const COIN_POINTS = 10;
@@ -191,6 +192,8 @@
       learned: run.hides >= HIDES_TO_LEARN, // guards check dark tiles this level
       moves: 0,                   // for the play-test log
       lanternUses: 0,
+      outsmarted: 0,              // times you moved against the AI's guess
+      readCount: 0,               // times the AI guessed you right
       startedAt: Date.now(),
       skillLabel: isEndless() ? Director.label(run.skill) : '',
     };
@@ -260,6 +263,20 @@
     const open = Object.values(DIRS).filter(([dr2, dc2]) => isWalkable(lv.grid, lv.player.r + dr2, lv.player.c + dc2)).length;
     model.observe(lv.history, tileKey, dir, guess === dir, open);
     lv.visits.set(nr * 1000 + nc, (lv.visits.get(nr * 1000 + nc) || 0) + 1);
+    let bluff = 0;
+    if (isEndless() && guess && model.confident()) {
+      if (guess !== dir) {
+        // You did something the AI did not expect.
+        run.streak += 1;
+        run.bestStreak = Math.max(run.bestStreak, run.streak);
+        lv.outsmarted += 1;
+        bluff = Math.min(run.streak, 5) * 5;
+        lv.levelScore += bluff;
+      } else {
+        run.streak = 0;
+        lv.readCount += 1;
+      }
+    }
 
     lv.history.push(dir);
     if (lv.history.length > HISTORY_LEN) lv.history.shift();
@@ -281,6 +298,9 @@
       sfx.coin();
       floatText(`+${COIN_POINTS}`, nr, nc, 'good');
       announce(lv.coinsLeft.size ? 'Coin!' : 'All coins! That is a star.', 'good');
+    } else if (bluff) {
+      floatText(`+${bluff}`, nr, nc, 'good');
+      announce(run.streak > 1 ? `Outsmarted the AI x${run.streak}!` : 'Outsmarted the AI!', 'good');
     }
 
     if (nr === lv.exit.r && nc === lv.exit.c) {
@@ -360,7 +380,7 @@
     run.score += gained;
     run.stars += earned;
     run.phase = 'cleared';
-    const isLast = !endless && lv.index + 1 >= LEVELS.length;
+    const isLast = endless ? lv.depth >= AI_LEVELS : lv.index + 1 >= LEVELS.length;
     saveBestIfHigher(run.score);
     lastHeat = snapshotHeat();
     sfx.clear();
@@ -377,7 +397,7 @@
       score: run.score,
       predicted: endless ? model.accuracy(true) : undefined,
     });
-    if (isLast) Track.event('win', { score: run.score, stars: run.stars });
+    if (isLast) Track.event(endless ? 'e_win' : 'win', { score: run.score, stars: run.stars });
 
     let bonusLife = false;
     if (endless) {
@@ -396,24 +416,26 @@
 
     let body;
     let actions;
-    if (endless) {
+    if (endless && !isLast) {
       const note = model.runTotal >= 8 ? `\nThe guards predicted ${model.accuracy(true)}% of your moves so far.` : '';
-      body = `+${gained} points\nScore: ${run.score}${note}${bonusLife ? '\nBonus life!' : ''}\nNext up: ${Director.label(run.skill).toLowerCase()} guards.`;
-      const goOn = { label: 'Next depth', primary: true, run: nextEndlessLevel };
+      const tried = lv.outsmarted + lv.readCount;
+      const fool = tried ? `\nYou fooled the AI ${lv.outsmarted} of ${tried} times (best streak ${run.bestStreak}).` : '';
+      body = `+${gained} points\nScore: ${run.score}${fool}${bonusLife ? '\nBonus life!' : ''}\nNext up: ${Director.label(run.skill).toLowerCase()} guards.`;
+      const goOn = { label: 'Next level', primary: true, run: nextEndlessLevel };
       const menu = { label: 'Menu', run: showTitle };
       actions = [goOn, { label: 'AI report', run: () => showAiReport([goOn, menu]) }, menu];
     } else {
       body = isLast
-        ? `+${gained} points\nFinal score: ${run.score}\nStars: ${run.stars} of ${LEVELS.length * 3}`
+        ? `+${gained} points\nFinal score: ${run.score}\nStars: ${run.stars} of ${(endless ? AI_LEVELS : LEVELS.length) * 3}`
         : `+${gained} points\nScore: ${run.score}`;
       actions = isLast
-        ? endActions()
+        ? (endless ? endActions('Play again', startEndless) : endActions())
         : [{ label: 'Next level', primary: true, run: nextLevel }, { label: 'Replay for 3 stars', run: replayLevel }];
     }
 
     showOverlay({
       stars,
-      title: isLast ? 'You escaped!' : endless ? `Depth ${lv.depth} cleared` : `${lv.def.name} cleared`,
+      title: isLast ? 'You escaped!' : endless ? `Level ${lv.depth} of ${AI_LEVELS} cleared` : `${lv.def.name} cleared`,
       body,
       goals: [
         ['Escaped', true],
@@ -462,7 +484,7 @@
     showOverlay({
       title: 'Out of lives',
       body: endless
-        ? `The guards got you at depth ${lv.depth}.\nScore: ${run.score}\nBest: ${getBestEndless()}\nThey predicted ${model.accuracy(true)}% of your moves.`
+        ? `The guards got you on level ${lv.depth} of ${AI_LEVELS}.\nScore: ${run.score}\nBest: ${getBestEndless()}\nThey predicted ${model.accuracy(true)}% of your moves.`
         : `The guards got you on ${lv.def.name}.\nScore: ${run.score}\nBest: ${getBest()}`,
       actions: endActions('Try again', endless ? startEndless : startRun),
     });
@@ -500,7 +522,7 @@
 
     ui.levelName.textContent = lv.def.name;
     ui.levelCount.textContent = isEndless()
-      ? `Depth ${lv.depth} · ${lv.skillLabel} AI`
+      ? `Level ${lv.depth} of ${AI_LEVELS} · ${lv.skillLabel} AI`
       : `Level ${lv.index + 1} of ${LEVELS.length}`;
     ui.lives.innerHTML = Array.from({ length: MAX_LIVES }, (_, i) =>
       `<span class="life${i < run.lives ? '' : ' lost'}">${LANTERN_SVG}</span>`
@@ -550,6 +572,17 @@
     }
     lit.forEach((k) => lv.explored.add(k));
 
+    // The AI shows its guess of your next move. Do something else to outsmart it.
+    let guessKey = -1;
+    let guessDir = '';
+    if (isEndless() && run && run.phase === 'ready' && model.confident()) {
+      const g = model.predict(lv, lv.player, lv.history, `${lv.key}|${lv.player.r},${lv.player.c}`);
+      if (g) {
+        guessDir = g;
+        guessKey = (lv.player.r + DIRS[g][0]) * 1000 + lv.player.c + DIRS[g][1];
+      }
+    }
+
     // Smart guards show where they are heading, so their plan is readable.
     const targets = new Map();
     if (lv.def.iq >= 2) {
@@ -591,6 +624,11 @@
           }
           if (seen.has(key) && !shadows.has(key)) cell.classList.add('seen');
           if (targets.has(key)) cell.classList.add('ai-target', `role-${targets.get(key)}`);
+          if (key === guessKey) {
+            cell.classList.add('ai-guess');
+            cell.dataset.dir = guessDir;
+            cell.setAttribute('aria-label', `The AI expects you to go ${guessDir} (avoid it to outsmart it)`);
+          }
         }
         frag.appendChild(cell);
       }
@@ -727,7 +765,7 @@
     showOverlay({
       title: lv.def.name,
       body: (isEndless()
-        ? `Depth ${lv.depth}. ${lv.def.intro}\n\nThe AI built this maze for your skill and checked that there is a way out. Dotted marks show where a guard is heading.`
+        ? `Level ${lv.depth} of ${AI_LEVELS}. ${lv.def.intro}\n\nThe AI built this maze and checked that there is a way out. The cyan arrow is the AI's guess of your next move: go a different way to outsmart it and score bonus points. Dotted marks show where a guard is heading.`
         : `Level ${lv.index + 1} of ${LEVELS.length}. ${lv.def.intro}`) +
         (lv.learned ? '\n\nThe guards have learned that you hide in the dark. When they lose you, they will check the dark tiles nearby.' : ''),
       goals: [['Escape', false], ['Grab every coin', false], ['Never get caught', false]],
@@ -856,7 +894,7 @@
       const direct = () => setTimeout(() => resolve(generateLevel(seed, depth, skill)), 30);
       if (!window.Worker) { direct(); return; }
       try {
-        if (!genWorker) genWorker = new Worker('gen-worker.js?v=5');
+        if (!genWorker) genWorker = new Worker('gen-worker.js?v=7');
         const w = genWorker;
         const timer = setTimeout(() => { w.terminate(); genWorker = null; direct(); }, 20000);
         w.onmessage = (e) => { clearTimeout(timer); resolve(e.data); };
@@ -878,7 +916,7 @@
     model.startRun();
     run = {
       mode: 'endless', levelIndex: 0, depth: 0, skill: loadSkill(),
-      lives: MAX_LIVES, score: 0, stars: 0, hides: 0, phase: 'loading',
+      lives: MAX_LIVES, score: 0, stars: 0, hides: 0, phase: 'loading', streak: 0, bestStreak: 0,
     };
     Track.event('e_run_start', { skill: Math.round(run.skill * 100) });
     nextEndlessLevel();
@@ -971,7 +1009,7 @@
     ui.title.hidden = false;
     ui.best.textContent = String(getBest());
     const bd = getBestDepth();
-    ui.bestDepth.textContent = bd ? `Best depth ${bd}` : 'New';
+    ui.bestDepth.textContent = bd ? `Best: level ${bd}` : 'New';
     renderPlayer();
     ui.start.focus({ preventScroll: true });
   }

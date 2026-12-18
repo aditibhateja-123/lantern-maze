@@ -102,11 +102,11 @@ const Director = {
     return {
       rows: depth <= 2 ? 9 : 11,
       cols: 9,
-      guards: clamp(1 + Math.floor((depth - 1) / 3 + skill * 1.2), 1, 4),
+      guards: clamp(1 + Math.floor((depth - 1) / 4 + skill * 0.9), 1, 3),
       sight: clamp(Math.round(3 + skill * 1.3 + depth * 0.12), 3, 5),
       alertTurns: clamp(Math.round(3 + skill * 2.2), 3, 5),
       // Slow guards while you learn; full speed once you are doing well and are past depth 3.
-      speed: depth >= 4 && skill >= 0.55 ? 1 : 0.5,
+      speed: depth >= 5 && skill >= 0.7 ? 1 : 0.5,
       iq: depth <= 1 ? 2 : 3,
       loops: 2 + Math.floor(depth / 2),
       coins: clamp(3 + Math.floor(depth / 3), 3, 5),
