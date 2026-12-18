@@ -47,7 +47,6 @@ function playersSummary(events) {
     .sort((a, b) => a.first.localeCompare(b.first))
     .map((p) => ({
       'Name': p.name || '(no name)',
-      'First played': ist(p.first),
       'Runs': p.runs,
       'Furthest level': p.furthest,
       'Levels cleared': p.cleared.size,
