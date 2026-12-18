@@ -86,10 +86,24 @@ function toCsv(rows) {
   return [head.map(cell).join(','), ...rows.map((r) => head.map((k) => cell(r[k])).join(','))].join('\n') + '\n';
 }
 
+// Drop columns that are empty or all zeros (or all "No"), so the table stays easy to read.
+function pruneEmpty(rows) {
+  if (!rows.length) return rows;
+  const dead = (v) => v === '' || v === null || v === undefined || v === 0 || v === '0' || v === 'No';
+  const keep = Object.keys(rows[0]).filter((k) => k === 'Name' || rows.some((r) => !dead(r[k])));
+  return rows.map((r) => Object.fromEntries(keep.map((k) => [k, r[k]])));
+}
+
+// Columns kept in the CSV download but not shown on the page, to keep it easy to read.
+const HIDDEN = ['Lantern blow-outs', 'Endless runs', 'Endless depth', 'Guards predicted %'];
+function hideDevColumns(row) {
+  return Object.fromEntries(Object.entries(row).filter(([k]) => !HIDDEN.includes(k)));
+}
+
 function table(rows, empty) {
   if (!rows.length) return `<p class="empty">${esc(empty)}</p>`;
   const head = Object.keys(rows[0]).map((k) => `<th>${esc(k)}</th>`).join('');
-  const body = rows.map((r) => '<tr>' + Object.values(r).map((v) => `<td>${esc(v)}</td>`).join('') + '</tr>').join('');
+  const body = rows.map((r) => '<tr>' + Object.values(r).map((v) => `<td>${esc(v === 0 || v === '0' ? '' : v)}</td>`).join('') + '</tr>').join('');
   return `<div class="scroll"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
@@ -134,17 +148,16 @@ function page(players, fb, key) {
 ${note}
 <div class="stats">
   <div class="stat"><b>${players.length}</b><span>Testers</span></div>
-  <div class="stat"><b>${wins}</b><span>Escaped all ${LEVELS} levels</span></div>
   <div class="stat"><b>${fb.length}</b><span>Feedback forms</span></div>
   <div class="stat"><b>${avgFun}</b><span>Average fun (out of 5)</span></div>
   <div class="stat"><b>${clear}/${fb.length}</b><span>Said the rules were clear</span></div>
 </div>
 <p class="links">Guards felt: ${esc(guards)}</p>
 <h2>Testers</h2>
-${table(players, 'No one has played yet.')}
+${table(pruneEmpty(players.map(hideDevColumns)), 'No one has played yet.')}
 <p class="links"><a href="?key=${k}&csv=players">Download players.csv</a></p>
 <h2>Feedback</h2>
-${table(fb, 'No feedback yet.')}
+${table(pruneEmpty(fb), 'No feedback yet.')}
 <p class="links"><a href="?key=${k}&csv=feedback">Download feedback.csv</a></p>
 </main></body></html>`;
 }
