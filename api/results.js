@@ -166,8 +166,20 @@ module.exports = async (req, res) => {
   if (!keyOk(key)) return res.status(404).send('Not found');
 
   const [events, feedback] = await Promise.all([readAll('event'), readAll('feedback')]);
-  const players = playersSummary(events);
   const fb = feedbackRows(feedback);
+  // Put each tester's latest feedback next to their play data, in one table.
+  const latest = new Map();
+  for (const f of fb) latest.set(f.Name, f);
+  const players = playersSummary(events).map((p) => {
+    const f = latest.get(p.Name) || {};
+    return {
+      ...p,
+      'Fun (1-5)': f['Fun (1-5)'] || '',
+      'Rules clear': f['Rules clear'] || '',
+      'Guards felt': f['Guards felt'] || '',
+      'Feedback written': f['What to change'] || '',
+    };
+  });
 
   if (req.query.csv === 'players' || req.query.csv === 'feedback') {
     const name = req.query.csv;
