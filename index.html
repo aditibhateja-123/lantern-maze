@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Lantern Maze" />
   <title>Lantern Maze</title>
-  <link rel="stylesheet" href="styles.css?v=15" />
+  <link rel="stylesheet" href="styles.css?v=16" />
 </head>
 <body>
   <main class="app">
@@ -34,7 +34,7 @@
 
       <p class="rules">Guards move when you move. A guard that spots you calls the others. You have <strong>3 lives</strong> and can earn up to <strong>3 stars</strong> per level: escape, grab every coin, never get caught.</p>
 
-      <p class="rules"><strong>AI Mode:</strong> 5 mazes built by the AI, ending with a boss. The AI guesses your next move and shows it as an amber arrow. Go another way for bonus points.</p>
+      <p class="rules"><strong>AI Mode:</strong> 5 mazes built by the AI, ending with a boss. The AI guesses your next move and marks that tile with a no-entry sign. Avoid it for bonus points.</p>
 
       <div class="title-foot">
         <div class="best-row">
@@ -95,7 +95,7 @@
       </div>
 
       <p id="message" class="message" role="status" aria-live="polite"></p>
-      <p id="ai-hint" class="ai-hint" hidden><span class="ai-hint-icon" aria-hidden="true">?</span> Amber arrow = where the <strong>AI thinks you will go</strong>. It is a trap, not a hint. Go another way!</p>
+      <p id="ai-hint" class="ai-hint" hidden><span class="ai-hint-icon" aria-hidden="true">?</span> <strong>Do not step on the no-entry tile.</strong> The AI expects you there. Go another way for bonus points.</p>
 
       <div class="controls-row">
         <div class="dpad" role="group" aria-label="Move">
@@ -147,11 +147,11 @@
     </div>
   </main>
 
-  <script src="track.js?v=15"></script>
-  <script src="levels.js?v=15"></script>
-  <script src="ai.js?v=15"></script>
-  <script src="solver.js?v=15"></script>
-  <script src="endless.js?v=15"></script>
-  <script src="game.js?v=15"></script>
+  <script src="track.js?v=16"></script>
+  <script src="levels.js?v=16"></script>
+  <script src="ai.js?v=16"></script>
+  <script src="solver.js?v=16"></script>
+  <script src="endless.js?v=16"></script>
+  <script src="game.js?v=16"></script>
 </body>
 </html>

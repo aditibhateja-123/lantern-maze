@@ -784,7 +784,7 @@
           if (key === guessKey) {
             cell.classList.add('ai-guess');
             cell.dataset.dir = guessDir;
-            cell.setAttribute('aria-label', `Trap: the AI expects you to go ${guessDir}. Avoid it.`);
+            cell.setAttribute('aria-label', 'No entry: the AI expects you on this tile. Avoid it for a bonus.');
           }
         }
         frag.appendChild(cell);
@@ -931,7 +931,7 @@
     showOverlay({
       title: lv.def.name,
       body: (isEndless()
-        ? `Level ${lv.depth} of ${run.total}. ${lv.def.intro}\n\nAfter a few moves, an amber arrow shows where the AI thinks you will go. It is a trap, not a hint. Go another way for bonus points.`
+        ? `Level ${lv.depth} of ${run.total}. ${lv.def.intro}\n\nAfter a few moves, a no-entry sign marks the tile the AI expects you to step on. Avoid it for bonus points.`
         : `Level ${lv.index + 1} of ${LEVELS.length}. ${lv.def.intro}`) +
         (lv.learned ? '\n\nThe guards have learned that you hide in the dark. When they lose you, they will check the dark tiles nearby.' : ''),
       goals: [['Escape', false], ['Grab every coin', false], ['Never get caught', false]],
@@ -1060,7 +1060,7 @@
       const direct = () => setTimeout(() => resolve(generateLevel(seed, depth, skill)), 30);
       if (!window.Worker) { direct(); return; }
       try {
-        if (!genWorker) genWorker = new Worker('gen-worker.js?v=15');
+        if (!genWorker) genWorker = new Worker('gen-worker.js?v=16');
         const w = genWorker;
         const timer = setTimeout(() => { w.terminate(); genWorker = null; direct(); }, 20000);
         w.onmessage = (e) => { clearTimeout(timer); resolve(e.data); };
