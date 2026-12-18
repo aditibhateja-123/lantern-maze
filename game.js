@@ -3,6 +3,10 @@
   'use strict';
 
   const BEST_KEY = 'lanternmaze_best';
+  const BEST_ENDLESS_KEY = 'lanternmaze_best_endless';
+  const BEST_DEPTH_KEY = 'lanternmaze_best_depth';
+  const MODEL_KEY = 'lanternmaze_model';
+  const SKILL_KEY = 'lanternmaze_skill';
   const SOUND_KEY = 'lanternmaze_sound';
   const MAX_LIVES = 3;
   const COIN_POINTS = 10;
@@ -41,6 +45,9 @@
     feedback: $('#give-feedback'),
     overlayActions: $('#overlay-actions'),
     start: $('#start'),
+    startEndless: $('#start-endless'),
+    aiReport: $('#ai-report'),
+    bestDepth: $('#best-depth'),
     restart: $('#restart-level'),
     lantern: $('#lantern'),
     menu: $('#menu'),
@@ -54,8 +61,10 @@
   const SOUND_ON_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
   const SOUND_OFF_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 
-  let run = null; // { levelIndex, lives, score, stars, phase }
+  let run = null; // { mode, levelIndex, depth, skill, lives, score, stars, phase }
   let lv = null;  // current level state
+  let model = loadModel();   // what the guards have learned about how you move
+  let lastHeat = null;       // where you walked on the last level, for the AI report
   const actorEls = { player: null, guards: [] };
 
   // ---------- sound (synthesized, no files) ----------
@@ -124,62 +133,58 @@
     return Number(localStorage.getItem(BEST_KEY) || 0);
   }
   function saveBestIfHigher(score) {
+    if (run && run.mode === 'endless') {
+      if (score > Number(localStorage.getItem(BEST_ENDLESS_KEY) || 0)) localStorage.setItem(BEST_ENDLESS_KEY, String(score));
+      return;
+    }
     if (score > getBest()) localStorage.setItem(BEST_KEY, String(score));
   }
+  function getBestEndless() {
+    return Number(localStorage.getItem(BEST_ENDLESS_KEY) || 0);
+  }
+  function getBestDepth() {
+    return Number(localStorage.getItem(BEST_DEPTH_KEY) || 0);
+  }
+  function loadModel() {
+    try {
+      return PlayerModel.fromJSON(JSON.parse(localStorage.getItem(MODEL_KEY) || 'null'));
+    } catch (e) {
+      return new PlayerModel();
+    }
+  }
+  function saveModel() {
+    try {
+      localStorage.setItem(MODEL_KEY, JSON.stringify(model.toJSON()));
+    } catch (e) { /* storage full or blocked: the guards just forget */ }
+  }
+  function loadSkill() {
+    const v = Number(localStorage.getItem(SKILL_KEY));
+    return Number.isFinite(v) && v >= 0.05 && v <= 0.98 ? v : Director.START_SKILL;
+  }
+  window.addEventListener('pagehide', saveModel);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveModel(); });
 
   // ---------- level setup ----------
-  function parseLevel(index) {
-    const def = LEVELS[index];
-    const grid = def.map.map((row) => row.split(''));
-    const rows = grid.length;
-    const cols = grid[0].length;
-    const coins = new Set();
-    const shadows = new Set();
-    let start = null;
-    let exit = null;
-
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const ch = grid[r][c];
-        if (ch === 'P') start = { r, c };
-        if (ch === 'E') exit = { r, c };
-        if (ch === 'C') coins.add(r * 1000 + c);
-        if (ch === 'S') shadows.add(r * 1000 + c);
-        if (ch !== '#') grid[r][c] = '.'; // keep only walls and floor in the logic grid
-      }
-    }
-    return { def, grid, rows, cols, start, exit, coins, shadows };
-  }
-
-  function freshGuards(def) {
-    return def.guards.map((g) => ({
-      r: g.path[0][0],
-      c: g.path[0][1],
-      path: g.path,
-      wp: 1,
-      energy: 0,
-      alert: false,
-      alertLeft: 0,
-      lastSeen: null,
-      seeing: false,
-      called: false,
-      checked: [],
-    }));
-  }
-
-  function loadLevel(index) {
-    const p = parseLevel(index);
+  // Builds the working state for a level. `meta`: { index, depth, key, optimal, seed }.
+  function setupLevel(def, meta) {
+    const p = parseLevelDef(def);
     lv = {
       ...p,
-      index,
+      index: meta.index,
+      depth: meta.depth || 0,
+      key: meta.key,                // names the level for the guards' per-tile memory
+      seed: meta.seed || 0,
+      optimal: meta.optimal || 0,   // moves in the solver's shortest escape
       coinsTotal: p.coins.size,
       coinsLeft: new Set(p.coins),
       collected: 0,
       player: { r: p.start.r, c: p.start.c },
-      guards: freshGuards(p.def),
+      guards: freshGuardsFromDef(p.def),
       history: [],
       levelScore: 0,
       caughtHere: false,
+      catches: 0,
+      visits: new Map(),          // how often you stood on each tile, for the AI report
       explored: new Set(),        // tiles the lantern has shown at least once
       dark: false,                // lantern blown out
       darkLeft: DARK_STEPS,
@@ -187,19 +192,32 @@
       moves: 0,                   // for the play-test log
       lanternUses: 0,
       startedAt: Date.now(),
+      skillLabel: isEndless() ? Director.label(run.skill) : '',
     };
-    Track.event('level_start', { level: index + 1, learned: lv.learned, lives: run.lives });
-    run.levelIndex = index;
+    lv.visits.set(p.start.r * 1000 + p.start.c, 1);
+    Track.event(isEndless() ? 'e_level_start' : 'level_start', {
+      level: meta.depth || meta.index + 1, learned: lv.learned, lives: run.lives,
+      guards: def.guards.length, skill: isEndless() ? Math.round(run.skill * 100) : undefined,
+    });
     run.phase = 'ready';
     ui.frame.style.setProperty('--cols', p.cols);
     ui.frame.style.setProperty('--rows', p.rows);
     buildActors();
   }
 
+  function isEndless() {
+    return !!run && run.mode === 'endless';
+  }
+
+  function loadLevel(index) {
+    run.levelIndex = index;
+    setupLevel(LEVELS[index], { index, key: `S${index}` });
+  }
+
   // After being caught: reset positions and guards, keep collected coins.
   function resetPositions() {
     lv.player = { r: lv.start.r, c: lv.start.c };
-    lv.guards = freshGuards(lv.def);
+    lv.guards = freshGuardsFromDef(lv.def);
     lv.history = [];
     lv.dark = false;
   }
@@ -236,6 +254,13 @@
       return;
     }
 
+    // The guards study every move: they guess it first, then learn from what you did.
+    const tileKey = `${lv.key}|${lv.player.r},${lv.player.c}`;
+    const guess = model.predict(lv, lv.player, lv.history, tileKey);
+    const open = Object.values(DIRS).filter(([dr2, dc2]) => isWalkable(lv.grid, lv.player.r + dr2, lv.player.c + dc2)).length;
+    model.observe(lv.history, tileKey, dir, guess === dir, open);
+    lv.visits.set(nr * 1000 + nc, (lv.visits.get(nr * 1000 + nc) || 0) + 1);
+
     lv.history.push(dir);
     if (lv.history.length > HISTORY_LEN) lv.history.shift();
     lv.player = { r: nr, c: nc };
@@ -264,7 +289,9 @@
       return;
     }
 
-    const res = stepGuards(lv, lv.guards, lv.player, lv.history, { dark: lv.dark, learned: lv.learned });
+    const res = stepGuards(lv, lv.guards, lv.player, lv.history, {
+      dark: lv.dark, learned: lv.learned, model, levelKey: lv.key,
+    });
     if (lv.dark) lv.darkLeft -= 1;
     if (res.caught) {
       caught();
@@ -281,7 +308,8 @@
       }
     } else if (res.slipped) {
       run.hides += 1;
-      if (run.hides === HIDES_TO_LEARN && lv.index + 1 < LEVELS.length) {
+      model.hide[lv.dark ? 'lantern' : 'shadow'] += 1;
+      if (run.hides === HIDES_TO_LEARN && (isEndless() || lv.index + 1 < LEVELS.length)) {
         sfx.learn();
         announce('You slipped away. The guards are starting to notice you hide in the dark.', 'warn');
       } else {
@@ -302,7 +330,8 @@
   function caught() {
     run.lives -= 1;
     lv.caughtHere = true;
-    Track.event('caught', { level: lv.index + 1, livesLeft: run.lives, moves: lv.moves });
+    lv.catches += 1;
+    Track.event(isEndless() ? 'e_caught' : 'caught', { level: lv.depth || lv.index + 1, livesLeft: run.lives, moves: lv.moves });
     sfx.caught();
     buzz([80, 60, 120]);
     shakeBoard();
@@ -322,44 +351,76 @@
   }
 
   function levelComplete() {
+    const endless = isEndless();
     const allCoins = lv.collected === lv.coinsTotal;
     const clean = !lv.caughtHere;
     const stars = [true, allCoins, clean];
     const earned = stars.filter(Boolean).length;
-    const gained = lv.levelScore + CLEAR_BONUS + (clean ? CLEAN_BONUS : 0);
+    const gained = lv.levelScore + CLEAR_BONUS + (clean ? CLEAN_BONUS : 0) + (endless ? lv.depth * 10 : 0);
     run.score += gained;
     run.stars += earned;
     run.phase = 'cleared';
-    const isLast = lv.index + 1 >= LEVELS.length;
+    const isLast = !endless && lv.index + 1 >= LEVELS.length;
     saveBestIfHigher(run.score);
+    lastHeat = snapshotHeat();
     sfx.clear();
-    Track.event('level_clear', {
-      level: lv.index + 1,
+    Track.event(endless ? 'e_level_clear' : 'level_clear', {
+      level: lv.depth || lv.index + 1,
       stars: earned,
       coins: lv.collected,
       coinsTotal: lv.coinsTotal,
       caught: !clean,
       moves: lv.moves,
+      optimal: lv.optimal || undefined,
       seconds: Math.round((Date.now() - lv.startedAt) / 1000),
       lanternUses: lv.lanternUses,
       score: run.score,
+      predicted: endless ? model.accuracy(true) : undefined,
     });
     if (isLast) Track.event('win', { score: run.score, stars: run.stars });
 
+    let bonusLife = false;
+    if (endless) {
+      // The director reads how that level went and sets the next one's difficulty.
+      run.skill = Director.update(run.skill, {
+        cleared: true, catches: lv.catches, moves: lv.moves, optimal: lv.optimal, lanternUses: lv.lanternUses,
+      });
+      localStorage.setItem(SKILL_KEY, String(run.skill));
+      if (lv.depth > getBestDepth()) localStorage.setItem(BEST_DEPTH_KEY, String(lv.depth));
+      if (lv.depth % 3 === 0 && run.lives < MAX_LIVES) {
+        run.lives += 1;
+        bonusLife = true;
+      }
+    }
+    saveModel();
+
+    let body;
+    let actions;
+    if (endless) {
+      const note = model.runTotal >= 8 ? `\nThe guards predicted ${model.accuracy(true)}% of your moves so far.` : '';
+      body = `+${gained} points\nScore: ${run.score}${note}${bonusLife ? '\nBonus life!' : ''}\nNext up: ${Director.label(run.skill).toLowerCase()} guards.`;
+      const goOn = { label: 'Next depth', primary: true, run: nextEndlessLevel };
+      const menu = { label: 'Menu', run: showTitle };
+      actions = [goOn, { label: 'AI report', run: () => showAiReport([goOn, menu]) }, menu];
+    } else {
+      body = isLast
+        ? `+${gained} points\nFinal score: ${run.score}\nStars: ${run.stars} of ${LEVELS.length * 3}`
+        : `+${gained} points\nScore: ${run.score}`;
+      actions = isLast
+        ? endActions()
+        : [{ label: 'Next level', primary: true, run: nextLevel }, { label: 'Replay for 3 stars', run: replayLevel }];
+    }
+
     showOverlay({
       stars,
-      title: isLast ? 'You escaped!' : `${lv.def.name} cleared`,
-      body: isLast
-        ? `+${gained} points\nFinal score: ${run.score}\nStars: ${run.stars} of ${LEVELS.length * 3}`
-        : `+${gained} points\nScore: ${run.score}`,
+      title: isLast ? 'You escaped!' : endless ? `Depth ${lv.depth} cleared` : `${lv.def.name} cleared`,
+      body,
       goals: [
         ['Escaped', true],
         [`All coins (${lv.collected} of ${lv.coinsTotal})`, allCoins],
         [clean ? 'Never caught (+50)' : 'Never caught', clean],
       ],
-      actions: isLast
-        ? endActions()
-        : [{ label: 'Next level', primary: true, run: nextLevel }, { label: 'Replay for 3 stars', run: replayLevel }],
+      actions,
     });
     render();
   }
@@ -384,29 +445,51 @@
   }
 
   function gameOver() {
+    const endless = isEndless();
     run.phase = 'over';
-    Track.event('game_over', { level: lv.index + 1, score: run.score, stars: run.stars });
+    Track.event(endless ? 'e_game_over' : 'game_over', {
+      level: lv.depth || lv.index + 1, score: run.score, stars: run.stars,
+      predicted: endless ? model.accuracy(true) : undefined,
+    });
     saveBestIfHigher(run.score);
+    lastHeat = snapshotHeat();
+    if (endless) {
+      run.skill = Director.update(run.skill, { cleared: false });
+      localStorage.setItem(SKILL_KEY, String(run.skill));
+    }
+    saveModel();
     sfx.lose();
     showOverlay({
       title: 'Out of lives',
-      body: `The guards got you on ${lv.def.name}.\nScore: ${run.score}\nBest: ${getBest()}`,
-      actions: endActions('Try again'),
+      body: endless
+        ? `The guards got you at depth ${lv.depth}.\nScore: ${run.score}\nBest: ${getBestEndless()}\nThey predicted ${model.accuracy(true)}% of your moves.`
+        : `The guards got you on ${lv.def.name}.\nScore: ${run.score}\nBest: ${getBest()}`,
+      actions: endActions('Try again', endless ? startEndless : startRun),
     });
     render(true);
   }
 
   // End of a run: ask for feedback once, then offer to play again.
-  function endActions(againLabel) {
-    const again = { label: againLabel || 'Play again', run: startRun };
+  function endActions(againLabel, againFn) {
+    const start = againFn || startRun;
+    const again = { label: againLabel || 'Play again', run: start };
     const menu = { label: 'Menu', run: showTitle };
-    if (feedbackSent) return [{ ...again, primary: true }, menu];
-    const back = { label: 'Play again', run: startRun };
+    const report = { label: 'AI report', run: () => showAiReport(endActions(againLabel, againFn)) };
+    if (feedbackSent) return [{ ...again, primary: true }, report, menu];
+    const back = { label: 'Play again', run: start };
     return [
       { label: 'Give feedback (30 sec)', primary: true, run: () => askFeedback([{ ...back, primary: true }, menu]) },
       again,
+      report,
       menu,
     ];
+  }
+
+  function snapshotHeat() {
+    return {
+      rows: lv.rows, cols: lv.cols, grid: lv.grid.map((row) => row.slice()), visits: new Map(lv.visits),
+      start: lv.start, exit: lv.exit, name: lv.def.name,
+    };
   }
 
   // ---------- rendering ----------
@@ -416,7 +499,9 @@
     renderActors(snap);
 
     ui.levelName.textContent = lv.def.name;
-    ui.levelCount.textContent = `Level ${lv.index + 1} of ${LEVELS.length}`;
+    ui.levelCount.textContent = isEndless()
+      ? `Depth ${lv.depth} · ${lv.skillLabel} AI`
+      : `Level ${lv.index + 1} of ${LEVELS.length}`;
     ui.lives.innerHTML = Array.from({ length: MAX_LIVES }, (_, i) =>
       `<span class="life${i < run.lives ? '' : ' lost'}">${LANTERN_SVG}</span>`
     ).join('');
@@ -465,6 +550,14 @@
     }
     lit.forEach((k) => lv.explored.add(k));
 
+    // Smart guards show where they are heading, so their plan is readable.
+    const targets = new Map();
+    if (lv.def.iq >= 2) {
+      for (const g of guards) {
+        if (g.alert && g.target) targets.set(g.target.r * 1000 + g.target.c, g.role || 'chaser');
+      }
+    }
+
     const frag = document.createDocumentFragment();
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
@@ -497,6 +590,7 @@
             cell.setAttribute('aria-label', 'Coin');
           }
           if (seen.has(key) && !shadows.has(key)) cell.classList.add('seen');
+          if (targets.has(key)) cell.classList.add('ai-target', `role-${targets.get(key)}`);
         }
         frag.appendChild(cell);
       }
@@ -544,7 +638,9 @@
       el.dataset.mood = mood;
       el.classList.toggle('called', !!g.called);
       el.querySelector('.bubble').textContent = mood === 'chase' ? '!' : mood === 'search' ? '?' : '';
-      el.setAttribute('aria-label', mood === 'chase' ? 'Guard, chasing you' : mood === 'search' ? 'Guard, searching' : 'Guard, patrolling');
+      el.dataset.role = g.alert && g.role ? g.role : '';
+      const roleText = g.alert && g.role === 'blocker' ? ', blocking your way to the door' : '';
+      el.setAttribute('aria-label', (mood === 'chase' ? 'Guard, chasing you' : mood === 'search' ? 'Guard, searching' : 'Guard, patrolling') + roleText);
     });
 
     if (snap) {
@@ -630,7 +726,9 @@
     run.hidesAtLevelStart = run.hides;
     showOverlay({
       title: lv.def.name,
-      body: `Level ${lv.index + 1} of ${LEVELS.length}. ${lv.def.intro}` +
+      body: (isEndless()
+        ? `Depth ${lv.depth}. ${lv.def.intro}\n\nThe AI built this maze for your skill and checked that there is a way out. Dotted marks show where a guard is heading.`
+        : `Level ${lv.index + 1} of ${LEVELS.length}. ${lv.def.intro}`) +
         (lv.learned ? '\n\nThe guards have learned that you hide in the dark. When they lose you, they will check the dark tiles nearby.' : ''),
       goals: [['Escape', false], ['Grab every coin', false], ['Never get caught', false]],
       actions: [{ label: 'Go', primary: true, run: () => { hideOverlay(); announce('Swipe or use the arrows.', ''); } }],
@@ -749,6 +847,121 @@
     ui.overlay.querySelector('.sheet').scrollTop = 0;
   }
 
+  // ---------- Endless AI mode ----------
+  let genWorker = null;
+
+  // Builds a level in a background worker. Falls back to the main thread if workers fail.
+  function generateAsync(seed, depth, skill) {
+    return new Promise((resolve) => {
+      const direct = () => setTimeout(() => resolve(generateLevel(seed, depth, skill)), 30);
+      if (!window.Worker) { direct(); return; }
+      try {
+        if (!genWorker) genWorker = new Worker('gen-worker.js?v=5');
+        const w = genWorker;
+        const timer = setTimeout(() => { w.terminate(); genWorker = null; direct(); }, 20000);
+        w.onmessage = (e) => { clearTimeout(timer); resolve(e.data); };
+        w.onerror = () => { clearTimeout(timer); w.terminate(); genWorker = null; direct(); };
+        w.postMessage({ seed, depth, skill });
+      } catch (e) {
+        direct();
+      }
+    });
+  }
+
+  function startEndless() {
+    sfx.unlock();
+    if (!Track.name()) {
+      askName(startEndless, hideOverlay);
+      return;
+    }
+    hideOverlay();
+    model.startRun();
+    run = {
+      mode: 'endless', levelIndex: 0, depth: 0, skill: loadSkill(),
+      lives: MAX_LIVES, score: 0, stars: 0, hides: 0, phase: 'loading',
+    };
+    Track.event('e_run_start', { skill: Math.round(run.skill * 100) });
+    nextEndlessLevel();
+  }
+
+  function nextEndlessLevel() {
+    const token = run;
+    run.depth += 1;
+    run.phase = 'loading';
+    const depth = run.depth;
+    const seed = ((Date.now() % 1000003) * 31 + depth * 7919) >>> 0;
+    showOverlay({
+      title: 'Building your level',
+      body: 'The AI is designing a maze for you and checking that there is a way out.',
+      actions: [{ label: 'Cancel', run: () => { run = null; lv = null; showTitle(); } }],
+    });
+    generateAsync(seed, depth, token.skill).then((res) => {
+      if (run !== token) return; // you left while it was building
+      hideOverlay();
+      ui.title.hidden = true;
+      ui.game.hidden = false;
+      run.levelIndex = depth - 1;
+      setupLevel(res.def, { index: depth - 1, depth, key: `E${seed}`, optimal: res.optimal, seed });
+      showLevelIntro();
+      render(true);
+    });
+  }
+
+  // ---------- AI report ----------
+  const DIR_LABEL = { up: 'Up', down: 'Down', left: 'Left', right: 'Right' };
+
+  function heatMarkup(h) {
+    let max = 1;
+    h.visits.forEach((v) => { if (v > max) max = v; });
+    const cells = [];
+    for (let r = 0; r < h.rows; r++) {
+      for (let c = 0; c < h.cols; c++) {
+        if (h.grid[r][c] === '#') { cells.push('<i class="h-wall"></i>'); continue; }
+        const v = h.visits.get(r * 1000 + c) || 0;
+        const tag = h.exit.r === r && h.exit.c === c ? ' h-exit' : '';
+        cells.push(`<i class="h-cell${tag}" style="--v:${v ? (0.3 + 0.7 * v / max).toFixed(2) : 0}"></i>`);
+      }
+    }
+    return `<figure class="heat"><div class="heat-grid" style="--cols:${h.cols}" aria-hidden="true">${cells.join('')}</div>` +
+      `<figcaption>Where you walked on ${h.name}. Brighter tiles are where you stood most. The cyan tile is the door.</figcaption></figure>`;
+  }
+
+  function showAiReport(actions) {
+    const s = model.style();
+    const acc = model.accuracy(false);
+    const enough = model.moves >= 12;
+    const chance = model.chanceAccuracy(false);
+    const runNote = run && model.runTotal >= 8 ? ` This run: ${model.accuracy(true)}%.` : '';
+    const turn = s.turnBias ? `Mostly ${s.turnBias} (${s.turnBiasPct}% of your turns)` : 'Not enough turns yet';
+    const hides = s.hide.shadow + s.hide.lantern;
+    const hideLine = hides ? `${s.hide.shadow} in dark tiles, ${s.hide.lantern} with the lantern` : 'No escapes yet';
+    let tip = 'Play a few levels and the guards will start to learn.';
+    if (enough) {
+      if (acc >= 60) tip = 'You are very predictable. Change your route and the guards lose their edge.';
+      else if (acc >= 40) tip = 'The guards are getting a read on you. Mix up your turns.';
+      else tip = 'The guards struggle to read you. Keep varying your moves.';
+    }
+    const node = el(`<div class="report">
+      <div class="meter" role="img" aria-label="The guards predicted ${acc} percent of your moves">
+        <p class="meter-num">${enough ? acc + '%' : 'Learning'}</p>
+        <p class="meter-label">of your moves the guards predicted</p>
+        <div class="bar" aria-hidden="true"><span style="width:${enough ? acc : 0}%"></span><i style="left:${chance}%" title="Blind guessing"></i></div>
+        <p class="meter-note">${enough ? `A guard that only guessed would get about ${chance}%.` : ''}${runNote}</p>
+      </div>
+      <dl class="facts">
+        <div><dt>Favourite direction</dt><dd>${enough ? `${DIR_LABEL[s.favourite]} (${s.favouritePct}% of moves)` : 'Not enough moves yet'}</dd></div>
+        <div><dt>When you turn</dt><dd>${turn}</dd></div>
+        <div><dt>How you hide</dt><dd>${hideLine}</dd></div>
+        <div><dt>Moves studied</dt><dd>${s.moves} over ${s.runs} ${s.runs === 1 ? 'run' : 'runs'}</dd></div>
+      </dl>
+      ${lastHeat ? heatMarkup(lastHeat) : ''}
+      <p class="report-tip">${tip} In Endless AI mode the guards use this to cut you off.</p>
+    </div>`);
+    Track.event('ai_report', { predicted: acc, moves: s.moves });
+    showOverlay({ title: 'What the guards learned', body: 'The guards keep a model of how you move. This is what it says.', form: node, actions });
+    ui.overlay.querySelector('.sheet').scrollTop = 0;
+  }
+
   // ---------- screens ----------
   function showTitle() {
     hideOverlay();
@@ -757,6 +970,8 @@
     ui.game.hidden = true;
     ui.title.hidden = false;
     ui.best.textContent = String(getBest());
+    const bd = getBestDepth();
+    ui.bestDepth.textContent = bd ? `Best depth ${bd}` : 'New';
     renderPlayer();
     ui.start.focus({ preventScroll: true });
   }
@@ -768,7 +983,8 @@
       return;
     }
     hideOverlay();
-    run = { levelIndex: 0, lives: MAX_LIVES, score: 0, stars: 0, hides: 0, phase: 'ready' };
+    run = { mode: 'story', levelIndex: 0, lives: MAX_LIVES, score: 0, stars: 0, hides: 0, phase: 'ready' };
+    model.startRun();
     Track.event('run_start', {});
     ui.title.hidden = true;
     ui.game.hidden = false;
@@ -778,8 +994,12 @@
   }
 
   function restartLevel() {
-    if (!run || run.phase === 'over' || run.phase === 'caught') return;
-    loadLevel(run.levelIndex);
+    if (!run || run.phase === 'over' || run.phase === 'caught' || run.phase === 'loading') return;
+    if (isEndless()) {
+      setupLevel(lv.def, { index: lv.index, depth: lv.depth, key: lv.key, optimal: lv.optimal, seed: lv.seed });
+    } else {
+      loadLevel(run.levelIndex);
+    }
     announce('Level restarted.', '');
     render(true);
   }
@@ -860,10 +1080,13 @@
     sfx.coin();
   });
   ui.start.addEventListener('click', startRun);
+  ui.startEndless.addEventListener('click', startEndless);
+  ui.aiReport.addEventListener('click', () => showAiReport([{ label: 'Back', primary: true, run: hideOverlay }]));
   ui.restart.addEventListener('click', restartLevel);
   ui.lantern.addEventListener('click', toggleLantern);
   ui.menu.addEventListener('click', () => {
-    if (run && run.phase !== 'over') Track.event('quit', { level: lv.index + 1, score: run.score });
+    if (run && lv && run.phase !== 'over') Track.event(isEndless() ? 'e_quit' : 'quit', { level: lv.depth || lv.index + 1, score: run.score });
+    saveModel();
     showTitle();
   });
   ui.changeName.addEventListener('click', () => askName(showTitle, hideOverlay));

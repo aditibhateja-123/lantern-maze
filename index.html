@@ -4,11 +4,11 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#07090E" />
-  <meta name="description" content="Lantern Maze: carry the light, stay out of sight. A turn-based stealth puzzle with an AI guard." />
+  <meta name="description" content="Lantern Maze: carry the light, stay out of sight. A turn-based stealth puzzle where the AI guards learn how you move." />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Lantern Maze" />
   <title>Lantern Maze</title>
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=5" />
 </head>
 <body>
   <main class="app">
@@ -36,9 +36,20 @@
 
       <p class="rules">Earn up to <strong>3 stars</strong> per level: escape, grab every coin, never get caught.</p>
 
+      <p class="rules"><strong>Endless AI mode:</strong> the AI builds a new maze every level and checks that you can escape it. The guards study how you move and hunt as a team.</p>
+
       <div class="title-foot">
-        <p class="best">Best score <span id="best">0</span></p>
-        <button id="start" class="btn primary wide" type="button">Start</button>
+        <div class="best-row">
+          <p class="best">Best score <span id="best">0</span></p>
+          <button id="ai-report" class="link-btn" type="button">My AI report</button>
+        </div>
+        <div class="start-row">
+          <button id="start" class="btn primary" type="button">Start</button>
+          <button id="start-endless" class="btn ghost endless" type="button" aria-describedby="best-depth">
+            <span>Endless AI</span>
+            <small id="best-depth">New</small>
+          </button>
+        </div>
         <p class="player-line">
           <span>Playing as <strong id="player-name">Guest</strong></span>
           <button id="change-name" class="link-btn" type="button">Change</button>
@@ -122,9 +133,11 @@
     </div>
   </main>
 
-  <script src="track.js?v=3"></script>
-  <script src="levels.js?v=3"></script>
-  <script src="ai.js?v=3"></script>
-  <script src="game.js?v=3"></script>
+  <script src="track.js?v=5"></script>
+  <script src="levels.js?v=5"></script>
+  <script src="ai.js?v=5"></script>
+  <script src="solver.js?v=5"></script>
+  <script src="endless.js?v=5"></script>
+  <script src="game.js?v=5"></script>
 </body>
 </html>

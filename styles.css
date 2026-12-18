@@ -1103,6 +1103,185 @@ p {
   display: none;
 }
 
+
+/* ---------- Endless AI mode ---------- */
+.best-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.best-row .best {
+  text-align: left;
+}
+
+.start-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.btn.endless {
+  display: grid;
+  gap: 3px;
+  align-content: center;
+  justify-items: center;
+  padding: 6px 12px;
+  line-height: 1.1;
+  border-color: rgba(94, 234, 212, 0.5);
+}
+
+.btn.endless small {
+  color: var(--muted);
+  font: 500 0.78rem/1 var(--body);
+}
+
+/* Where a smart guard is heading. Shape and colour both change with its job. */
+.tile.ai-target::before {
+  content: "";
+  position: absolute;
+  inset: 20%;
+  border: 2px dashed var(--alarm);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: target-pulse 1.2s ease-in-out infinite;
+}
+
+.tile.ai-target.role-blocker::before {
+  border-color: var(--lantern);
+  border-radius: 3px;
+}
+
+.tile.ai-target.role-searcher::before {
+  border: 2px dotted var(--lantern-hot);
+  border-radius: 50%;
+  inset: 30%;
+}
+
+@keyframes target-pulse {
+  0%, 100% { opacity: 0.55; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.05); }
+}
+
+.guard[data-role="blocker"] .guard-body {
+  box-shadow: inset 0 0 0 2px var(--lantern);
+}
+
+/* AI report */
+.report {
+  display: grid;
+  gap: 18px;
+}
+
+.meter-num {
+  font: 800 2.4rem/1 var(--display);
+  color: var(--cyan);
+  font-variant-numeric: tabular-nums;
+}
+
+.meter-label {
+  color: var(--text);
+  margin-top: 2px;
+}
+
+.bar {
+  position: relative;
+  height: 10px;
+  margin-top: 10px;
+  border-radius: 999px;
+  background: var(--night-2);
+}
+
+.bar span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: var(--cyan);
+  transition: width 0.6s var(--ease-out);
+}
+
+.bar i {
+  position: absolute;
+  left: 30%;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--text);
+  opacity: 0.7;
+}
+
+.meter-note {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin-top: 8px;
+}
+
+.facts {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--night-3);
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+.heat {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.heat-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  gap: 2px;
+  width: min(100%, 220px);
+  margin: 0 auto;
+}
+
+.heat-grid i {
+  aspect-ratio: 1;
+  border-radius: 2px;
+  background: var(--wall);
+}
+
+.heat-grid .h-cell {
+  background: var(--floor);
+  background: color-mix(in srgb, var(--lantern) calc(var(--v) * 100%), var(--floor));
+}
+
+.heat-grid .h-exit {
+  box-shadow: inset 0 0 0 2px var(--cyan);
+}
+
+.heat figcaption {
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.report-tip {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--night-2);
+}
+
 /* ---------- Small screens ---------- */
 @media (max-width: 360px) {
   .stats { grid-template-columns: repeat(2, 1fr); }

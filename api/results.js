@@ -18,7 +18,7 @@ function playersSummary(events) {
     const pid = e.player || '?';
     if (!players.has(pid)) {
       players.set(pid, { name: '', first: e.received || '', runs: 0, furthest: 0, cleared: new Set(),
-        stars: {}, best: 0, wins: 0, caught: 0, lantern: 0, device: '' });
+        stars: {}, best: 0, wins: 0, caught: 0, lantern: 0, device: '', eruns: 0, edepth: 0, epred: 0 });
     }
     const p = players.get(pid);
     p.name = e.name || p.name;
@@ -35,6 +35,8 @@ function playersSummary(events) {
         p.best = Math.max(p.best, e.score || 0);
         p.lantern += e.lanternUses || 0;
         break;
+      case 'e_run_start': p.eruns += 1; break;
+      case 'e_level_clear': p.edepth = Math.max(p.edepth, lvl); p.epred = e.predicted || p.epred; break;
       case 'win': p.wins += 1; p.best = Math.max(p.best, e.score || 0); break;
       case 'game_over':
       case 'quit': p.best = Math.max(p.best, e.score || 0); break;
@@ -54,6 +56,9 @@ function playersSummary(events) {
       'Won': p.wins ? 'Yes' : 'No',
       'Times caught': p.caught,
       'Lantern blow-outs': p.lantern,
+      'Endless runs': p.eruns,
+      'Endless depth': p.edepth,
+      'Guards predicted %': p.edepth ? p.epred : '',
     }));
 }
 

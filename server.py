@@ -56,6 +56,7 @@ def players_summary():
             "name": "", "first": e.get("received", ""), "last": "", "runs": 0, "furthest": 0,
             "cleared": set(), "stars": {}, "best": 0, "wins": 0, "caught": 0,
             "lantern": 0, "moves": 0, "seconds": 0, "device": "",
+            "eruns": 0, "edepth": 0, "epred": 0,
         })
         p["name"] = e.get("name") or p["name"]
         p["last"] = e.get("received", p["last"])
@@ -77,6 +78,11 @@ def players_summary():
             p["lantern"] += e.get("lanternUses") or 0
             p["moves"] += e.get("moves") or 0
             p["seconds"] += e.get("seconds") or 0
+        elif t == "e_run_start":
+            p["eruns"] += 1
+        elif t == "e_level_clear":
+            p["edepth"] = max(p["edepth"], lvl)
+            p["epred"] = e.get("predicted") or p["epred"]
         elif t == "win":
             p["wins"] += 1
             p["best"] = max(p["best"], e.get("score") or 0)
@@ -95,6 +101,9 @@ def players_summary():
             "Won": "Yes" if p["wins"] else "No",
             "Times caught": p["caught"],
             "Lantern blow-outs": p["lantern"],
+            "Endless runs": p["eruns"],
+            "Endless depth": p["edepth"],
+            "Guards predicted %": p["epred"] if p["edepth"] else "",
         })
     rows.sort(key=lambda r: r["First played"])
     return rows
