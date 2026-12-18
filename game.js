@@ -214,6 +214,7 @@
       undo: [],
       smokeLeft: 0,               // steps of smoke bomb remaining
       spotted: false,
+      bluffPts: 0,
       outsmarted: 0,              // times you moved against the AI's guess
       readCount: 0,               // times the AI guessed you right
       startedAt: Date.now(),
@@ -384,7 +385,9 @@
         run.streak += 1;
         run.bestStreak = Math.max(run.bestStreak, run.streak);
         lv.outsmarted += 1;
-        bluff = Math.min(run.streak, 5) * 5;
+        // A small bonus, capped per level, so you cannot farm points just by walking.
+        bluff = Math.min(5, 30 - lv.bluffPts);
+        lv.bluffPts += bluff;
         lv.levelScore += bluff;
       } else {
         run.streak = 0;
@@ -1060,7 +1063,7 @@
       const direct = () => setTimeout(() => resolve(generateLevel(seed, depth, skill)), 30);
       if (!window.Worker) { direct(); return; }
       try {
-        if (!genWorker) genWorker = new Worker('gen-worker.js?v=16');
+        if (!genWorker) genWorker = new Worker('gen-worker.js?v=18');
         const w = genWorker;
         const timer = setTimeout(() => { w.terminate(); genWorker = null; direct(); }, 20000);
         w.onmessage = (e) => { clearTimeout(timer); resolve(e.data); };

@@ -242,7 +242,7 @@ function buildCandidate(rng, depth, p) {
   void mark;
 
   return {
-    name: p.boss ? "The Warden's Vault" : `${AREA_NAMES[(depth - 1) % AREA_NAMES.length]} ${depth}`,
+    name: p.boss ? 'The Vault' : `${AREA_NAMES[(depth - 1) % AREA_NAMES.length]} ${depth}`,
     boss: !!p.boss,
     intro: '',
     sightRange: p.sight,
