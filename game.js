@@ -894,7 +894,7 @@
       const mood = g.alert ? (g.seeing ? 'chase' : 'search') : 'patrol';
       el.dataset.mood = mood;
       el.classList.toggle('called', !!g.called);
-      el.querySelector('.bubble').textContent = mood === 'chase' ? '!' : mood === 'search' ? '?' : '';
+      el.querySelector('.bubble').textContent = mood === 'chase' ? '!' : mood === 'search' ? '…' : '';
       el.dataset.role = g.alert && g.role ? g.role : '';
       const roleText = g.alert && g.role === 'blocker' ? ', blocking your way to the door' : '';
       el.setAttribute('aria-label', (mood === 'chase' ? 'Guard, chasing you' : mood === 'search' ? 'Guard, searching' : 'Guard, patrolling') + roleText);

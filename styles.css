@@ -659,7 +659,7 @@ p {
   background: #4A1A2A;
 }
 
-/* "!" when a guard sees you, "?" while it searches. */
+/* "!" when a guard sees you, "…" while it searches. "?" is only for the AI's guess. */
 .bubble {
   position: absolute;
   top: -10px;
