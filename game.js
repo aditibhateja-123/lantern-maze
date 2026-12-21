@@ -107,7 +107,7 @@
   const SOUND_OFF_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 
   const DEMO = /[?&]demo=1/.test(location.search);
-  if (DEMO) { LS.set(BRAIN_KEY, 'on'); LS.set('lanternmaze_brain_more', 'on'); }
+  if (DEMO) LS.set(BRAIN_KEY, 'on');
   let brainOn = LS.get(BRAIN_KEY) === 'on';  // off by default; B key or ?demo=1 turns the AI Brain on
   let brainMore = LS.get('lanternmaze_brain_more') === 'on';  // simple view first, details on request
   let run = null; // { mode, levelIndex, depth, skill, lives, score, stars, phase }
@@ -938,7 +938,7 @@
     if (!e.target.closest('[data-more]')) return;
     brainMore = !brainMore;
     LS.set('lanternmaze_brain_more', brainMore ? 'on' : 'off');
-    renderBrain();
+    if (lv && run) render(); else renderBrain();
   });
 
   function setBrain(on) {
@@ -1017,7 +1017,11 @@
     const guards = lv.guards.map((g, i) => {
       const s = describeGuard(g);
       const d = dist(g);
-      return `<li class="b-guard tone-${s.tone}"><i class="gdot g${i % 3}" aria-hidden="true"></i><span class="b-gtext"><b>Guard ${i + 1}</b> ${s.text}</span><span class="b-steps">${d === null ? '' : d + (d === 1 ? ' step' : ' steps')}</span></li>`;
+      const short = !g.alert ? 'Patrolling'
+        : g.role === 'blocker' ? 'Blocking your way to the door'
+        : g.seeing ? 'Chasing you' : 'Lost you, searching';
+      const steps = brainMore && d !== null ? `<span class="b-steps">${d} ${d === 1 ? 'step' : 'steps'} from its target</span>` : '<span></span>';
+      return `<li class="b-guard tone-${s.tone}"><i class="gdot g${i % 3}" aria-hidden="true"></i><span class="b-gtext"><b>Guard ${i + 1}</b> ${brainMore ? s.text : short}</span>${steps}</li>`;
     }).join('');
 
     const pred = brainPrediction();
@@ -1039,15 +1043,15 @@
       : cold ? `Still learning you (${model.moves}/${MIN_MOVES} moves), so it is mostly guessing.`
       : `AI thinks you go <b>${topWord}</b> next (${topPct}%).`;
     const details = brainMore ? `
-      <p class="b-meta"><span class="b-tier">IQ ${iq} ${IQ_NAME[iq] || ''}</span> ${model.moves} moves studied · ${stat}</p>
-      ${note}
       <p class="b-title">Chance of each move</p>
       <ul class="b-bars${cold ? ' cold' : ''}">${bars}</ul>
+      <p class="b-why"><b>Why:</b> ${pred.top ? pred.why : 'no open direction'}</p>
+      <p class="b-meta"><span class="b-tier">IQ ${iq} ${IQ_NAME[iq] || ''}</span> ${model.moves} moves studied · ${stat}</p>
+      ${note}
       <p class="b-legend"><span class="lg-dot"></span>guard's planned path <span class="lg-q">?</span>where the AI expects you next</p>` : '';
     ui.brainBody.innerHTML = `
       <ul class="b-guards">${guards}</ul>
       <p class="b-guess">${guess}</p>
-      <p class="b-why"><b>Why:</b> ${pred.top ? (brainMore ? pred.why : pred.why.split(' · ')[0]) : 'no open direction'}</p>
       ${details}
       <button type="button" class="b-more" data-more="1" aria-expanded="${brainMore}">${brainMore ? 'Hide details' : 'Show details'}</button>`;
   }
@@ -1063,12 +1067,13 @@
     lv.guards.forEach((g, gi) => {
       const t = g.target || (g.path && { r: g.path[g.wp][0], c: g.path[g.wp][1] });
       if (!t) return;
-      shortestPath(lv.grid, g, t).slice(0, 6).forEach((p, i) => at(p.r, p.c).dots.push({ n: i + 1, gi: gi % 3 }));
+      shortestPath(lv.grid, g, t).slice(0, brainMore ? 6 : 3).forEach((p, i) => at(p.r, p.c).dots.push({ n: i + 1, gi: gi % 3 }));
     });
     if (model.moves >= 3 && run.phase === 'ready') {
       model.predictPath(lv, lv.player, lv.history, 4, lv.key).forEach((p, i) => {
+        if (!brainMore && i > 0) return;
         const m = at(p.r, p.c);
-        m.route = true;
+        m.route = brainMore;
         if (i === 0) m.pred = true;
       });
     }
@@ -1079,7 +1084,7 @@
     if (m.route) cell.classList.add('brain-route');
     if (m.pred) cell.classList.add('brain-pred');
     let html = '';
-    if (m.dots.length) html += `<span class="bdot g${m.dots[0].gi}">${m.dots[0].n}</span>`;
+    if (m.dots.length && !m.pred) html += `<span class="bdot g${m.dots[0].gi}">${m.dots[0].n}</span>`;
     if (m.pred) html += '<span class="bpred">?</span>';
     if (html) cell.insertAdjacentHTML('beforeend', html);
   }
