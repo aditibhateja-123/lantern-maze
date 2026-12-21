@@ -1068,7 +1068,7 @@
       const direct = () => setTimeout(() => resolve(generateLevel(seed, depth, skill)), 30);
       if (!window.Worker) { direct(); return; }
       try {
-        if (!genWorker) genWorker = new Worker('gen-worker.js?v=24' + (DEMO ? '&demo=1' : ''));
+        if (!genWorker) genWorker = new Worker('gen-worker.js?v=25' + (DEMO ? '&demo=1' : ''));
         const w = genWorker;
         const timer = setTimeout(() => { w.terminate(); genWorker = null; direct(); }, 20000);
         w.onmessage = (e) => { clearTimeout(timer); resolve(e.data); };

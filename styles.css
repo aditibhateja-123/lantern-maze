@@ -1440,3 +1440,9 @@ p {
   .board-frame.shake { animation: none; }
   .actor { transition: none; }
 }
+
+/* 2 Player duel */
+#screen-duel { gap: 12px; }
+#screen-duel .stat dd { font-size: 1rem; line-height: 1.25; }
+#screen-duel .stat dt { font-size: 0.7rem; }
+#start-duel { margin-top: 2px; }

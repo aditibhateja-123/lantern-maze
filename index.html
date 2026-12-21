@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Lantern Maze" />
   <title>Lantern Maze</title>
-  <link rel="stylesheet" href="styles.css?v=24" />
+  <link rel="stylesheet" href="styles.css?v=25" />
 </head>
 <body>
   <main class="app">
@@ -40,6 +40,8 @@
 
       <p class="rules">Guards move when you move. A guard that spots you calls the others. You have <strong>3 lives</strong> and can earn up to <strong>3 stars</strong> per level: escape, grab every coin, never get caught.</p>
 
+      <p class="rules"><strong>2 Players:</strong> one device, two people. One is the Runner (the lantern), the other is the Guard (the eye). Take turns, one step each. The Runner must reach the door in 25 steps; the Guard must step onto the Runner. The Runner is safe on dark stripes. Roles swap in round 2.</p>
+
       <p class="rules"><strong>AI Mode:</strong> 5 mazes built by the AI, ending with a boss. The AI guesses your next move and marks that tile with a no-entry sign. Avoid it for bonus points.</p>
 
       <div class="title-foot">
@@ -59,6 +61,7 @@
             <small id="daily-best">Same for everyone</small>
           </button>
         </div>
+        <button id="start-duel" class="btn ghost wide" type="button">2 Players: Runner vs Guard</button>
         <p class="player-line">
           <span>Playing as <strong id="player-name">Guest</strong></span>
           <button id="change-name" class="link-btn" type="button">Change</button>
@@ -140,6 +143,45 @@
       </div>
     </section>
 
+
+    <!-- 2 Player duel: Runner vs Guard on one device -->
+    <section id="screen-duel" class="screen" aria-label="Two player duel" hidden>
+      <header class="hud">
+        <div class="hud-title">
+          <div>
+            <h2>Runner vs Guard</h2>
+            <p id="duel-sub" class="sub">Round 1 of 2</p>
+          </div>
+        </div>
+        <dl class="stats">
+          <div class="stat"><dt>Turn</dt><dd id="duel-turn">-</dd></div>
+          <div class="stat"><dt>Runner steps left</dt><dd id="duel-moves">25</dd></div>
+          <div class="stat"><dt>Score P1 : P2</dt><dd id="duel-score">0 : 0</dd></div>
+        </dl>
+      </header>
+
+      <div class="board-wrap">
+        <div id="duel-frame" class="board-frame">
+          <div id="duel-board" class="board" role="grid" aria-label="Maze. Use the arrows or swipe to move."></div>
+          <div id="duel-actors" class="actors"></div>
+        </div>
+      </div>
+
+      <p id="duel-message" class="message" role="status" aria-live="polite"></p>
+
+      <div class="controls-row">
+        <div class="dpad" role="group" aria-label="Move">
+          <button class="dpad-btn up" data-duel-dir="up" type="button" aria-label="Move up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5l7 8H5z" fill="currentColor"/></svg></button>
+          <button class="dpad-btn left" data-duel-dir="left" type="button" aria-label="Move left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l8-7v14z" fill="currentColor"/></svg></button>
+          <button class="dpad-btn right" data-duel-dir="right" type="button" aria-label="Move right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12l-8 7V5z" fill="currentColor"/></svg></button>
+          <button class="dpad-btn down" data-duel-dir="down" type="button" aria-label="Move down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19l-7-8h14z" fill="currentColor"/></svg></button>
+        </div>
+        <div class="side-actions">
+          <button id="duel-menu" class="btn ghost" type="button">Menu</button>
+        </div>
+      </div>
+    </section>
+
     <!-- Dialogs: level intro, level clear, game over -->
     <div id="overlay" class="overlay" hidden>
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="overlay-title" aria-describedby="overlay-body">
@@ -151,13 +193,22 @@
         <div id="overlay-actions" class="sheet-actions"></div>
       </div>
     </div>
+
+    <div id="duel-overlay" class="overlay" hidden>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="duel-overlay-title">
+        <h2 id="duel-overlay-title"></h2>
+        <p id="duel-overlay-body" class="sheet-body"></p>
+        <div id="duel-overlay-actions" class="sheet-actions"></div>
+      </div>
+    </div>
   </main>
 
-  <script src="track.js?v=24"></script>
-  <script src="levels.js?v=24"></script>
-  <script src="ai.js?v=24"></script>
-  <script src="solver.js?v=24"></script>
-  <script src="endless.js?v=24"></script>
-  <script src="game.js?v=24"></script>
+  <script src="track.js?v=25"></script>
+  <script src="levels.js?v=25"></script>
+  <script src="ai.js?v=25"></script>
+  <script src="solver.js?v=25"></script>
+  <script src="endless.js?v=25"></script>
+  <script src="game.js?v=25"></script>
+  <script src="duel.js?v=25"></script>
 </body>
 </html>
