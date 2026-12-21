@@ -2,6 +2,24 @@
 (function () {
   'use strict';
 
+  // Some browsers and in-app viewers block storage. Never let that stop the game.
+  // When storage is blocked the game keeps working, and remembers things until the page closes.
+  const safe = (area) => {
+    const mem = new Map();
+    return {
+      get(k) {
+        try { const v = window[area].getItem(k); if (v !== null) return v; } catch (e) { /* blocked */ }
+        return mem.has(k) ? mem.get(k) : null;
+      },
+      set(k, v) {
+        mem.set(k, String(v));
+        try { window[area].setItem(k, v); } catch (e) { /* blocked */ }
+      },
+    };
+  };
+  const LS = safe('localStorage');
+  const SS = safe('sessionStorage');
+
   const BEST_KEY = 'lanternmaze_best';
   const BEST_ENDLESS_KEY = 'lanternmaze_best_endless';
   const BEST_DEPTH_KEY = 'lanternmaze_best_depth';
@@ -21,6 +39,8 @@
     { id: 'daily', name: 'Daily player', how: 'Finish a daily challenge.' },
   ];
   const SOUND_KEY = 'lanternmaze_sound';
+  const BRAIN_KEY = 'lanternmaze_brain';
+  const MIN_MOVES = 12; // moves the model needs before guards rely on it (PlayerModel.confident)
   const MAX_LIVES = 3;
   const COIN_POINTS = 10;
   const CLEAR_BONUS = 100;
@@ -71,6 +91,12 @@
     lantern: $('#lantern'),
     menu: $('#menu'),
     dpad: document.querySelectorAll('[data-dir]'),
+    wait: $('#wait'),
+    brain: $('#brain'),
+    brainBody: $('#brain-body'),
+    brainToggle: $('#brain-toggle'),
+    howTitle: $('#how-ai'),
+    howGame: $('#how-game'),
   };
 
   // Icons, drawn as inline SVG (no emoji or Unicode glyphs).
@@ -80,6 +106,7 @@
   const SOUND_ON_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
   const SOUND_OFF_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 
+  let brainOn = LS.get(BRAIN_KEY) === null ? window.innerWidth >= 900 : LS.get(BRAIN_KEY) === 'on';  // on by default on laptops, so the AI is visible straight away  // AI Brain panel, for explaining the AI
   let run = null; // { mode, levelIndex, depth, skill, lives, score, stars, phase }
   let lv = null;  // current level state
   let model = loadModel();   // what the guards have learned about how you move
@@ -89,7 +116,7 @@
   // ---------- sound (synthesized, no files) ----------
   const sfx = (() => {
     let ctx = null;
-    let muted = localStorage.getItem(SOUND_KEY) === 'off';
+    let muted = LS.get(SOUND_KEY) === 'off';
     function audio() {
       if (!ctx) {
         const AC = window.AudioContext || window.webkitAudioContext;
@@ -119,6 +146,7 @@
     return {
       unlock() { if (!muted) audio(); },
       step() { tone(240, 0.07, 'triangle', 0.035); },
+      wait() { tone(170, 0.09, 'sine', 0.03); },
       bump() { tone(110, 0.09, 'square', 0.025); },
       coin() { tone(988, 0.08, 'triangle', 0.07); tone(1480, 0.14, 'triangle', 0.07, 0.07); },
       spotted() { tone(520, 0.1, 'sawtooth', 0.045); tone(780, 0.16, 'sawtooth', 0.045, 0.09); },
@@ -131,7 +159,7 @@
       learn() { [330, 262, 220].forEach((f, i) => tone(f, 0.22, 'sawtooth', 0.035, i * 0.12)); },
       lose() { [392, 330, 262].forEach((f, i) => tone(f, 0.28, 'triangle', 0.06, i * 0.16)); },
       get muted() { return muted; },
-      setMuted(m) { muted = m; localStorage.setItem(SOUND_KEY, m ? 'off' : 'on'); },
+      setMuted(m) { muted = m; LS.set(SOUND_KEY, m ? 'off' : 'on'); },
     };
   })();
 
@@ -149,35 +177,35 @@
 
   // ---------- persistence ----------
   function getBest() {
-    return Number(localStorage.getItem(BEST_KEY) || 0);
+    return Number(LS.get(BEST_KEY) || 0);
   }
   function saveBestIfHigher(score) {
     if (run && run.mode === 'endless') {
-      if (score > Number(localStorage.getItem(BEST_ENDLESS_KEY) || 0)) localStorage.setItem(BEST_ENDLESS_KEY, String(score));
+      if (score > Number(LS.get(BEST_ENDLESS_KEY) || 0)) LS.set(BEST_ENDLESS_KEY, String(score));
       return;
     }
-    if (score > getBest()) localStorage.setItem(BEST_KEY, String(score));
+    if (score > getBest()) LS.set(BEST_KEY, String(score));
   }
   function getBestEndless() {
-    return Number(localStorage.getItem(BEST_ENDLESS_KEY) || 0);
+    return Number(LS.get(BEST_ENDLESS_KEY) || 0);
   }
   function getBestDepth() {
-    return Number(localStorage.getItem(BEST_DEPTH_KEY) || 0);
+    return Number(LS.get(BEST_DEPTH_KEY) || 0);
   }
   function loadModel() {
     try {
-      return PlayerModel.fromJSON(JSON.parse(localStorage.getItem(MODEL_KEY) || 'null'));
+      return PlayerModel.fromJSON(JSON.parse(LS.get(MODEL_KEY) || 'null'));
     } catch (e) {
       return new PlayerModel();
     }
   }
   function saveModel() {
     try {
-      localStorage.setItem(MODEL_KEY, JSON.stringify(model.toJSON()));
+      LS.set(MODEL_KEY, JSON.stringify(model.toJSON()));
     } catch (e) { /* storage full or blocked: the guards just forget */ }
   }
   function loadSkill() {
-    const v = Number(localStorage.getItem(SKILL_KEY));
+    const v = Number(LS.get(SKILL_KEY));
     // Every run starts gentle. Level 1 is never harder than 'Steady', even after a great run.
     return Number.isFinite(v) && v >= 0.05 && v <= 0.98 ? Math.min(v, 0.45) : Director.START_SKILL;
   }
@@ -325,7 +353,7 @@
   // ---------- badges ----------
   function loadBadges() {
     try {
-      const v = JSON.parse(localStorage.getItem(BADGES_KEY) || '[]');
+      const v = JSON.parse(LS.get(BADGES_KEY) || '[]');
       return Array.isArray(v) ? v.filter((id) => BADGES.some((b) => b.id === id)) : [];
     } catch (e) {
       return [];
@@ -338,7 +366,7 @@
     const have = loadBadges();
     if (have.includes(id)) return false;
     have.push(id);
-    try { localStorage.setItem(BADGES_KEY, JSON.stringify(have)); } catch (e) { /* ignore */ }
+    try { LS.set(BADGES_KEY, JSON.stringify(have)); } catch (e) { /* ignore */ }
     fresh.push(BADGES.find((b) => b.id === id).name);
     return true;
   }
@@ -365,14 +393,7 @@
       return;
     }
 
-    if (isEndless()) {
-      lv.undo.push({
-        player: { ...lv.player }, history: lv.history.slice(), coinsLeft: new Set(lv.coinsLeft), collected: lv.collected,
-        levelScore: lv.levelScore, dark: lv.dark, darkLeft: lv.darkLeft, smokeLeft: lv.smokeLeft, moves: lv.moves,
-        guards: lv.guards.map((g) => ({ ...g, lastSeen: g.lastSeen && { ...g.lastSeen }, checked: g.checked.slice(), seenHist: g.seenHist && g.seenHist.slice(), target: g.target && { ...g.target }, seenAt: g.seenAt && { ...g.seenAt } })),
-      });
-      if (lv.undo.length > 6) lv.undo.shift();
-    }
+    pushUndo();
     // The guards study every move: they guess it first, then learn from what you did.
     const tileKey = `${lv.key}|${lv.player.r},${lv.player.c}`;
     const guess = model.predict(lv, lv.player, lv.history, tileKey);
@@ -415,6 +436,7 @@
       lv.levelScore += COIN_POINTS;
       sfx.coin();
       floatText(`+${COIN_POINTS}`, nr, nc, 'good');
+      sparkle(nr, nc);
       announce(lv.coinsLeft.size ? 'Coin!' : 'All coins! That is a star.', 'good');
     } else if (bluff) {
       floatText(`+${bluff}`, nr, nc, 'good');
@@ -427,6 +449,32 @@
       return;
     }
 
+    guardsTurn();
+  }
+
+  // Saves the state before a move, so Rewind can undo it (AI Mode only).
+  function pushUndo() {
+    if (!isEndless()) return;
+    lv.undo.push({
+      player: { ...lv.player }, history: lv.history.slice(), coinsLeft: new Set(lv.coinsLeft), collected: lv.collected,
+      levelScore: lv.levelScore, dark: lv.dark, darkLeft: lv.darkLeft, smokeLeft: lv.smokeLeft, moves: lv.moves,
+      guards: lv.guards.map((g) => ({ ...g, lastSeen: g.lastSeen && { ...g.lastSeen }, checked: g.checked.slice(), seenHist: g.seenHist && g.seenHist.slice(), target: g.target && { ...g.target }, seenAt: g.seenAt && { ...g.seenAt } })),
+    });
+    if (lv.undo.length > 6) lv.undo.shift();
+  }
+
+  // Pass a turn: you stay put, the guards move. Not recorded as a move, so the
+  // guards' model of you is not polluted, and Rewind can undo it.
+  function waitTurn() {
+    if (!run || run.phase !== 'ready' || !ui.overlay.hidden) return;
+    pushUndo();
+    sfx.wait();
+    announce('You wait. The guards move.', '');
+    guardsTurn();
+  }
+
+  // The guards' turn, after you moved or waited.
+  function guardsTurn() {
     const smokeActive = lv.smokeLeft > 0;
     const res = stepGuards(lv, lv.guards, lv.player, lv.history, {
       dark: lv.dark || lv.smokeLeft > 0, learned: lv.learned, model, levelKey: lv.key,
@@ -480,6 +528,7 @@
     sfx.caught();
     buzz([80, 60, 120]);
     shakeBoard();
+    flashBoard();
     render(); // show the catch for a moment
     run.phase = 'caught';
     setTimeout(() => {
@@ -530,8 +579,8 @@
       run.skill = Director.update(run.skill, {
         cleared: true, catches: lv.catches, moves: lv.moves, optimal: lv.optimal, lanternUses: lv.lanternUses,
       });
-      localStorage.setItem(SKILL_KEY, String(run.skill));
-      if (lv.depth > getBestDepth()) localStorage.setItem(BEST_DEPTH_KEY, String(lv.depth));
+      LS.set(SKILL_KEY, String(run.skill));
+      if (lv.depth > getBestDepth()) LS.set(BEST_DEPTH_KEY, String(lv.depth));
       if (lv.depth % 3 === 0 && run.lives < MAX_LIVES) {
         run.lives += 1;
         bonusLife = true;
@@ -551,7 +600,7 @@
     }
     if (isDaily()) {
       const dk = DAILY_PREFIX + dayNumber();
-      if (run.score > Number(localStorage.getItem(dk) || 0)) localStorage.setItem(dk, String(run.score));
+      if (run.score > Number(LS.get(dk) || 0)) LS.set(dk, String(run.score));
       unlock('daily');
     }
     if (endless && isLast && !run.lostLife) unlock('clean');
@@ -623,7 +672,7 @@
     lastHeat = snapshotHeat();
     if (endless) {
       run.skill = Director.update(run.skill, { cleared: false });
-      localStorage.setItem(SKILL_KEY, String(run.skill));
+      LS.set(SKILL_KEY, String(run.skill));
     }
     saveModel();
     sfx.lose();
@@ -681,6 +730,8 @@
       ui.smoke.setAttribute('aria-label', `Smoke bomb. ${run.smokes} left. Guards cannot see you for 3 steps`);
     }
     ui.frame.classList.toggle('is-smoke', lv.smokeLeft > 0);
+    ui.frame.classList.toggle('alarm', lv.guards.some((g) => g.seeing));
+    renderBrain();
     ui.levelCount.textContent = isDaily() ? 'Daily challenge'
       : isEndless()
       ? `Level ${lv.depth} of ${run.total} · ${lv.skillLabel} AI`
@@ -752,6 +803,7 @@
       }
     }
 
+    const marks = brainOn && run && run.phase !== 'loading' ? brainMarks() : null;
     const frag = document.createDocumentFragment();
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
@@ -763,6 +815,7 @@
         if (!lit.has(key) && !lv.explored.has(key) && !isExit) {
           cell.classList.add('unknown');
           cell.setAttribute('aria-label', 'Dark');
+          if (marks && marks.has(key)) decorateBrain(cell, marks.get(key)); // the AI's plans show even on unexplored tiles
           frag.appendChild(cell);
           continue;
         }
@@ -791,6 +844,7 @@
             cell.setAttribute('aria-label', 'No entry: the AI expects you on this tile. Avoid it for a bonus.');
           }
         }
+        if (marks && marks.has(key)) decorateBrain(cell, marks.get(key));
         frag.appendChild(cell);
       }
     }
@@ -871,6 +925,188 @@
     ui.frame.classList.add('shake');
   }
 
+
+  // ---------- AI Brain: shows what the guards are thinking ----------
+  const IQ_NAME = { 1: 'Rookie', 2: 'Predictive', 3: 'Squad' };
+  const DIR_WORD = { up: 'Up', down: 'Down', left: 'Left', right: 'Right' };
+
+  function setBrain(on) {
+    brainOn = on;
+    LS.set(BRAIN_KEY, on ? 'on' : 'off');
+    if (lv && run) render();
+    else renderBrain();
+  }
+
+  // Plain-English state of one guard, read from its real state (alert, seeing, role, target).
+  function describeGuard(g) {
+    const smart = (lv.def.iq || 1) >= 2 && model.confident();
+    if (!g.alert) return { tone: 'calm', text: 'Patrolling its route' };
+    if (g.role === 'blocker') return { tone: 'hunt', text: 'Blocker: cutting off your shortest route to the door' };
+    if (g.seeing) {
+      if (g.role === 'searcher') return { tone: 'hunt', text: 'Searcher: it sees you, closing in' };
+      return smart
+        ? { tone: 'hunt', text: 'Intercepting: heading to a tile on your predicted route' }
+        : { tone: 'hunt', text: 'Chasing: it sees you, cutting in 2 tiles ahead' };
+    }
+    if (g.role === 'searcher') return { tone: 'search', text: 'Searcher: sweeping the tile where you were last seen' };
+    if (lv.learned && g.checked && g.checked.length) return { tone: 'search', text: 'Checking dark tiles near where it lost you (learned behaviour)' };
+    if (smart && g.seenAt) return { tone: 'search', text: 'Searching by prediction: walking your habits forward from where it saw you' };
+    return { tone: 'search', text: 'Searching the last place it saw you' };
+  }
+
+  // The model's real probabilities for your next move (same reverse-move penalty the guards use).
+  function brainPrediction() {
+    const key = `${lv.key}|${lv.player.r},${lv.player.c}`;
+    const w = model.weights(lv.history, key);
+    const last = lv.history[lv.history.length - 1];
+    const before = lv.history[lv.history.length - 2];
+    const rows = DIR_NAMES.map((d) => {
+      const open = isWalkable(lv.grid, lv.player.r + DIRS[d][0], lv.player.c + DIRS[d][1]);
+      let x = w[d];
+      if (last && OPPOSITE[last] === d) x *= 0.4;
+      return { d, open, x, p: 0 };
+    });
+    const total = rows.filter((r) => r.open).reduce((a, r) => a + r.x, 0) || 1;
+    rows.forEach((r) => { r.p = r.open ? r.x / total : 0; });
+    const top = rows.filter((r) => r.open).sort((a, b) => b.p - a.p)[0] || null;
+
+    // The evidence behind the top pick, taken from the real counts.
+    let why = '';
+    if (top) {
+      const sum = (o, pre) => DIR_NAMES.reduce((a, d) => a + ((o && o[pre ? pre + d : d]) || 0), 0);
+      const parts = [];
+      const t = model.tile[key];
+      if (t && sum(t)) parts.push(`from this tile you went ${top.d} ${t[top.d] || 0} of ${sum(t)} times`);
+      if (last) {
+        const n = sum(model.bi, `${last}>`);
+        if (n) parts.push(`after "${last}" you went ${top.d} ${model.bi[`${last}>${top.d}`] || 0} of ${n}`);
+      }
+      if (last && before) {
+        const n = sum(model.tri, `${before},${last}>`);
+        if (n) parts.push(`after "${before}, ${last}" you went ${top.d} ${model.tri[`${before},${last}>${top.d}`] || 0} of ${n}`);
+      }
+      why = parts.length ? parts.slice(0, 3).join(' · ')
+        : `overall ${top.d} was ${model.dir[top.d]} of ${model.moves} moves`;
+    }
+    return { rows, top, why };
+  }
+
+  function renderBrain() {
+    ui.game.classList.toggle('brain-open', brainOn);
+    ui.brainToggle.setAttribute('aria-pressed', String(brainOn));
+    const show = brainOn && !!lv && !!run && run.phase !== 'loading';
+    ui.brain.hidden = !show;
+    if (!show) return;
+
+    const dist = (g) => {
+      if (!g.target) return null;
+      const d = distancesFrom(lv.grid, g).get(g.target.r * 1000 + g.target.c);
+      return d === undefined ? null : d;
+    };
+    const guards = lv.guards.map((g, i) => {
+      const s = describeGuard(g);
+      const d = dist(g);
+      return `<li class="b-guard tone-${s.tone}"><i class="gdot g${i % 3}" aria-hidden="true"></i><span class="b-gtext"><b>Guard ${i + 1}</b> ${s.text}</span><span class="b-steps">${d === null ? '' : d + (d === 1 ? ' step' : ' steps')}</span></li>`;
+    }).join('');
+
+    const pred = brainPrediction();
+    const cold = model.moves < MIN_MOVES;
+    const bars = pred.rows.map((r) => {
+      const pct = Math.round(r.p * 100);
+      const best = pred.top && r.d === pred.top.d && !cold;
+      return `<li class="b-row${best ? ' top' : ''}${r.open ? '' : ' wall'}"><span class="b-dir">${DIR_WORD[r.d]}</span><span class="b-bar"><i style="width:${r.open ? pct : 0}%"></i></span><span class="b-pct">${r.open ? pct + '%' : 'wall'}</span></li>`;
+    }).join('');
+
+    const acc = model.accuracy(false);
+    const chance = model.chanceAccuracy(false);
+    const iq = lv.def.iq || 1;
+    const stat = model.total >= 8 ? `reads you ${acc}% (blind guess ${chance}%)` : 'accuracy: still measuring';
+    const note = iq < 2 ? '<p class="b-note">These guards use a simple rule: your most common recent direction. The model below is what AI Mode guards use.</p>' : '';
+    ui.brainBody.innerHTML = `
+      <p class="b-meta"><span class="b-tier">IQ ${iq} ${IQ_NAME[iq] || ''}</span> ${model.moves} moves studied · ${stat}</p>
+      <ul class="b-guards">${guards}</ul>
+      ${note}
+      <p class="b-title">Where the AI thinks you go next</p>
+      ${cold ? `<p class="b-cold">Still learning (${model.moves}/${MIN_MOVES} moves). Guesses are weak until then.</p>` : ''}
+      <ul class="b-bars${cold ? ' cold' : ''}">${bars}</ul>
+      <p class="b-why"><b>Why:</b> ${pred.top ? (cold ? 'too little data, mostly a guess. ' : '') + pred.why : 'no open direction'}</p>
+      <p class="b-legend"><span class="lg-dot"></span>guard's planned path <span class="lg-q">?</span>where the AI expects you next</p>`;
+  }
+
+  // Tiles to decorate on the board: each guard's BFS path to its target, and your predicted route.
+  function brainMarks() {
+    const marks = new Map();
+    const at = (r, c) => {
+      const k = r * 1000 + c;
+      if (!marks.has(k)) marks.set(k, { dots: [], pred: false, route: false });
+      return marks.get(k);
+    };
+    lv.guards.forEach((g, gi) => {
+      const t = g.target || (g.path && { r: g.path[g.wp][0], c: g.path[g.wp][1] });
+      if (!t) return;
+      shortestPath(lv.grid, g, t).slice(0, 6).forEach((p, i) => at(p.r, p.c).dots.push({ n: i + 1, gi: gi % 3 }));
+    });
+    if (model.moves >= 3 && run.phase === 'ready') {
+      model.predictPath(lv, lv.player, lv.history, 4, lv.key).forEach((p, i) => {
+        const m = at(p.r, p.c);
+        m.route = true;
+        if (i === 0) m.pred = true;
+      });
+    }
+    return marks;
+  }
+
+  function decorateBrain(cell, m) {
+    if (m.route) cell.classList.add('brain-route');
+    if (m.pred) cell.classList.add('brain-pred');
+    let html = '';
+    if (m.dots.length) html += `<span class="bdot g${m.dots[0].gi}">${m.dots[0].n}</span>`;
+    if (m.pred) html += '<span class="bpred">?</span>';
+    if (html) cell.insertAdjacentHTML('beforeend', html);
+  }
+
+  // ---------- How the AI works ----------
+  const AI_TECHNIQUES = [
+    ['Breadth-first search (BFS)', 'Guards find the shortest way around walls, one tile per turn.'],
+    ['Line-of-sight vision', 'A guard sees you in a straight line within its range. Walls, dark tiles and your blown-out lantern block the view.'],
+    ['Finite-state behaviour', 'Each guard is always in one state: patrolling, chasing or searching. Seeing you, or losing you, switches the state.'],
+    ['Markov-chain player model', 'The game counts which way you move after your last one or two moves, and from each tile. Those counts become probabilities for your next move.'],
+    ['Prediction and interception', 'A guard walks your most likely route forward and goes to the first tile on it that it can reach before you.'],
+    ['Multi-agent roles', 'When two or more guards hunt you, one chases, one blocks your shortest way to the door, the others search.'],
+    ['Learning from habits', 'If you escape by hiding in the dark twice, guards start checking dark tiles near where they lost you.'],
+    ['Procedural level generation', 'AI Mode builds every maze from a random seed: carve a maze, add loops, place the door, coins, dark tiles and patrols.'],
+    ['Solver verification', 'A search over every guard and player move proves each generated level has a safe escape. Impossible levels are thrown away.'],
+    ['Adaptive difficulty', 'A Director reads how each level went and sets guard count, sight, speed and IQ for the next one.'],
+  ];
+
+  function showHowAiWorks() {
+    const list = el(`<ol class="how-list">${AI_TECHNIQUES.map(([h, t]) => `<li><strong>${h}</strong><span>${t}</span></li>`).join('')}</ol>`);
+    showOverlay({
+      title: 'How the AI works',
+      body: 'No chatbot and no server. All of this runs on your device, so it is instant and works offline.',
+      form: list,
+      actions: [{ label: 'Back', primary: true, run: hideOverlay }],
+    });
+    ui.overlay.querySelector('.sheet').scrollTop = 0;
+  }
+
+  // ---------- small effects ----------
+  function sparkle(r, c) {
+    const s = document.createElement('span');
+    s.className = 'sparkle';
+    s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = Array.from({ length: 7 }, (_, i) => `<i style="--a:${i * 51}deg"></i>`).join('');
+    place(s, r, c);
+    ui.actors.appendChild(s);
+    setTimeout(() => s.remove(), 700);
+  }
+
+  function flashBoard() {
+    ui.frame.classList.remove('flash');
+    void ui.frame.offsetWidth;
+    ui.frame.classList.add('flash');
+  }
+
   // ---------- messages and overlay ----------
   function announce(text, tone) {
     ui.message.textContent = text;
@@ -924,11 +1160,11 @@
     run.livesAtLevelStart = run.lives;
     run.hidesAtLevelStart = run.hides;
     // First time ever: three quick tips before the first level.
-    if (!localStorage.getItem('lanternmaze_tips')) {
+    if (!LS.get('lanternmaze_tips')) {
       showOverlay({
         title: 'Quick tips',
         body: '1. Swipe or tap the arrows to move. Guards move after you.\n2. Get to the glowing door.\n3. Red stripes mean a guard sees you. Hide in dark stripes.',
-        actions: [{ label: 'Got it', primary: true, run: () => { localStorage.setItem('lanternmaze_tips', '1'); showLevelIntro(); } }],
+        actions: [{ label: 'Got it', primary: true, run: () => { LS.set('lanternmaze_tips', '1'); showLevelIntro(); } }],
       });
       return;
     }
@@ -958,6 +1194,12 @@
     ui.changeName.textContent = n ? 'Change' : 'Add name';
   }
 
+  // The title shows at once. Each visit asks for a name once, when a run starts,
+  // so every tester on a shared device is counted under their own name.
+  function needName() {
+    return !Track.name() || !SS.get('lanternmaze_hello');
+  }
+
   // Ask for the player's name, then carry on.
   function askName(then, onBack, fresh) {
     const form = el(`<form class="form" novalidate>
@@ -982,6 +1224,7 @@
         input.focus();
         return;
       }
+      SS.set('lanternmaze_hello', '1');
       renderPlayer();
       then();
     });
@@ -1064,7 +1307,7 @@
       const direct = () => setTimeout(() => resolve(generateLevel(seed, depth, skill)), 30);
       if (!window.Worker) { direct(); return; }
       try {
-        if (!genWorker) genWorker = new Worker('gen-worker.js?v=20');
+        if (!genWorker) genWorker = new Worker('gen-worker.js?v=21');
         const w = genWorker;
         const timer = setTimeout(() => { w.terminate(); genWorker = null; direct(); }, 20000);
         w.onmessage = (e) => { clearTimeout(timer); resolve(e.data); };
@@ -1091,8 +1334,8 @@
 
   function startAi(kind) {
     sfx.unlock();
-    if (!Track.name()) {
-      askName(() => startAi(kind), hideOverlay);
+    if (needName()) {
+      askName(() => startAi(kind), hideOverlay, true);
       return;
     }
     hideOverlay();
@@ -1197,7 +1440,7 @@
     ui.best.textContent = String(getBest());
     const bd = getBestDepth();
     ui.bestDepth.textContent = bd ? `Best: level ${bd}` : 'New';
-    const db = Number(localStorage.getItem(DAILY_PREFIX + dayNumber()) || 0);
+    const db = Number(LS.get(DAILY_PREFIX + dayNumber()) || 0);
     ui.dailyBest.textContent = db ? `Today's best: ${db}` : 'Same for everyone';
     ui.badgeCount.textContent = `${loadBadges().length}/${BADGES.length}`;
     renderPlayer();
@@ -1206,8 +1449,8 @@
 
   function startRun() {
     sfx.unlock(); // browsers only allow sound after a tap
-    if (!Track.name()) {
-      askName(startRun, hideOverlay);
+    if (needName()) {
+      askName(startRun, hideOverlay, true);
       return;
     }
     hideOverlay();
@@ -1248,6 +1491,12 @@
     } else if (e.key === ' ' || e.key === 'l' || e.key === 'L') {
       e.preventDefault();
       toggleLantern();
+    } else if (e.key === '.' || e.key === 'x' || e.key === 'X') {
+      e.preventDefault();
+      waitTurn();
+    } else if (e.key === 'b' || e.key === 'B') {
+      e.preventDefault();
+      setBrain(!brainOn);
     }
   });
 
@@ -1307,6 +1556,11 @@
     sfx.unlock();
     sfx.coin();
   });
+  ui.wait.addEventListener('pointerdown', (e) => { e.preventDefault(); waitTurn(); });
+  ui.wait.addEventListener('click', (e) => { if (e.detail === 0) waitTurn(); });
+  ui.brainToggle.addEventListener('click', () => setBrain(!brainOn));
+  ui.howTitle.addEventListener('click', showHowAiWorks);
+  ui.howGame.addEventListener('click', showHowAiWorks);
   ui.start.addEventListener('click', startRun);
   ui.startEndless.addEventListener('click', startEndless);
   ui.startDaily.addEventListener('click', startDaily);
@@ -1325,12 +1579,15 @@
   ui.feedback.addEventListener('click', () => askFeedback([{ label: 'Back to menu', primary: true, run: showTitle }]));
 
   // Boot.
+  (function fireflies() {
+    const box = $('#ambient');
+    if (!box) return;
+    box.innerHTML = Array.from({ length: 16 }, () => {
+      const r = Math.random;
+      return `<i style="--x:${(r() * 100).toFixed(1)}%;--y:${(r() * 100).toFixed(1)}%;--s:${(2 + r() * 3).toFixed(1)}px;--d:${(6 + r() * 8).toFixed(1)}s;--dl:${(-r() * 12).toFixed(1)}s;--dx:${(r() * 80 - 40).toFixed(0)}px;--dy:${(r() * -90 - 20).toFixed(0)}px"></i>`;
+    }).join('');
+  })();
   renderSoundButton();
   ui.best.textContent = String(getBest());
   showTitle();
-  // Everyone who opens the link is asked for their name first (once per visit).
-  if (!sessionStorage.getItem('lanternmaze_hello')) {
-    sessionStorage.setItem('lanternmaze_hello', '1');
-    askName(hideOverlay, null, true);
-  }
 })();
