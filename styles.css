@@ -1898,3 +1898,17 @@ kbd {
 .lg-dot { width: 12px; height: 12px; border-radius: 50%; background: #FFC857; box-shadow: 0 0 0 1.5px rgba(0,0,0,.55); }
 .lg-q { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; border: 1.5px dashed #7DD3FC; color: #BDEBFF; font-weight: 800; font-size: 0.65rem; margin-left: 6px; }
 @media (max-width: 599px) { .b-legend { display: none; } }
+
+
+/* Simpler Brain: short view first, details on request. */
+.has-moved .kbd-hint { display: none !important; }
+.b-guess { margin: 8px 0 0; color: var(--text); font-size: 0.95em; }
+.b-guess b { color: var(--lantern); }
+.b-why { margin-top: 4px; }
+.b-more {
+  appearance: none; margin-top: 10px; padding: 8px 14px; min-height: 40px;
+  border-radius: 999px; border: 1px solid rgba(125, 211, 252, 0.35);
+  background: transparent; color: #8BE0FF; font: 600 0.8rem/1 var(--body); cursor: pointer;
+}
+.b-more:hover { background: rgba(125, 211, 252, 0.12); }
+@media (max-width: 599px) { .b-more { margin-top: 4px; min-height: 32px; padding: 4px 10px; } .b-guess { margin-top: 4px; } }

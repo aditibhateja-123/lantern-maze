@@ -106,7 +106,10 @@
   const SOUND_ON_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
   const SOUND_OFF_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 
-  let brainOn = LS.get(BRAIN_KEY) === null ? window.innerWidth >= 900 : LS.get(BRAIN_KEY) === 'on';  // on by default on laptops, so the AI is visible straight away  // AI Brain panel, for explaining the AI
+  const DEMO = /[?&]demo=1/.test(location.search);
+  if (DEMO) { LS.set(BRAIN_KEY, 'on'); LS.set('lanternmaze_brain_more', 'on'); }
+  let brainOn = LS.get(BRAIN_KEY) === 'on';  // off by default; B key or ?demo=1 turns the AI Brain on
+  let brainMore = LS.get('lanternmaze_brain_more') === 'on';  // simple view first, details on request
   let run = null; // { mode, levelIndex, depth, skill, lives, score, stars, phase }
   let lv = null;  // current level state
   let model = loadModel();   // what the guards have learned about how you move
@@ -393,6 +396,7 @@
       return;
     }
 
+    document.body.classList.add('has-moved');
     pushUndo();
     // The guards study every move: they guess it first, then learn from what you did.
     const tileKey = `${lv.key}|${lv.player.r},${lv.player.c}`;
@@ -930,6 +934,13 @@
   const IQ_NAME = { 1: 'Rookie', 2: 'Predictive', 3: 'Squad' };
   const DIR_WORD = { up: 'Up', down: 'Down', left: 'Left', right: 'Right' };
 
+  ui.brainBody.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-more]')) return;
+    brainMore = !brainMore;
+    LS.set('lanternmaze_brain_more', brainMore ? 'on' : 'off');
+    renderBrain();
+  });
+
   function setBrain(on) {
     brainOn = on;
     LS.set(BRAIN_KEY, on ? 'on' : 'off');
@@ -1022,15 +1033,23 @@
     const iq = lv.def.iq || 1;
     const stat = model.total >= 8 ? `reads you ${acc}% (blind guess ${chance}%)` : 'accuracy: still measuring';
     const note = iq < 2 ? '<p class="b-note">These guards use a simple rule: your most common recent direction. The model below is what AI Mode guards use.</p>' : '';
-    ui.brainBody.innerHTML = `
+    const topWord = pred.top ? DIR_WORD[pred.top.d] : null;
+    const topPct = pred.top ? Math.round(pred.top.p * 100) : 0;
+    const guess = !pred.top ? 'No open direction.'
+      : cold ? `Still learning you (${model.moves}/${MIN_MOVES} moves), so it is mostly guessing.`
+      : `AI thinks you go <b>${topWord}</b> next (${topPct}%).`;
+    const details = brainMore ? `
       <p class="b-meta"><span class="b-tier">IQ ${iq} ${IQ_NAME[iq] || ''}</span> ${model.moves} moves studied · ${stat}</p>
-      <ul class="b-guards">${guards}</ul>
       ${note}
-      <p class="b-title">Where the AI thinks you go next</p>
-      ${cold ? `<p class="b-cold">Still learning (${model.moves}/${MIN_MOVES} moves). Guesses are weak until then.</p>` : ''}
+      <p class="b-title">Chance of each move</p>
       <ul class="b-bars${cold ? ' cold' : ''}">${bars}</ul>
-      <p class="b-why"><b>Why:</b> ${pred.top ? (cold ? 'too little data, mostly a guess. ' : '') + pred.why : 'no open direction'}</p>
-      <p class="b-legend"><span class="lg-dot"></span>guard's planned path <span class="lg-q">?</span>where the AI expects you next</p>`;
+      <p class="b-legend"><span class="lg-dot"></span>guard's planned path <span class="lg-q">?</span>where the AI expects you next</p>` : '';
+    ui.brainBody.innerHTML = `
+      <ul class="b-guards">${guards}</ul>
+      <p class="b-guess">${guess}</p>
+      <p class="b-why"><b>Why:</b> ${pred.top ? (brainMore ? pred.why : pred.why.split(' · ')[0]) : 'no open direction'}</p>
+      ${details}
+      <button type="button" class="b-more" data-more="1" aria-expanded="${brainMore}">${brainMore ? 'Hide details' : 'Show details'}</button>`;
   }
 
   // Tiles to decorate on the board: each guard's BFS path to its target, and your predicted route.
