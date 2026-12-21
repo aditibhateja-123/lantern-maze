@@ -7,7 +7,11 @@
   const BEST_DEPTH_KEY = 'lanternmaze_best_depth';
   const MODEL_KEY = 'lanternmaze_model';
   const SKILL_KEY = 'lanternmaze_skill';
-  const AI_LEVELS = 5; // an AI run is 5 levels long
+  // Short demo for presenting: add ?demo=1 to the link. Story is 2 levels and AI Mode is 3 (boss on the 3rd).
+  const DEMO = /[?&]demo=1/.test(location.search);
+  const STORY = DEMO ? LEVELS.slice(0, 2) : LEVELS;
+  const AI_LEVELS = DEMO ? 3 : 5; // an AI run is 5 levels long (3 in the demo)
+  if (DEMO) document.querySelectorAll('.rules').forEach((p) => { p.innerHTML = p.innerHTML.replace('5 mazes', '3 mazes'); });
   const BADGES_KEY = 'lanternmaze_badges';
   const DAILY_PREFIX = 'lanternmaze_daily_';
   const BADGES = [
@@ -247,7 +251,7 @@
 
   function loadLevel(index) {
     run.levelIndex = index;
-    setupLevel(LEVELS[index], { index, key: `S${index}` });
+    setupLevel(STORY[index], { index, key: `S${index}` });
   }
 
   // After being caught: reset positions and guards, keep collected coins.
@@ -453,7 +457,7 @@
     } else if (res.slipped) {
       run.hides += 1;
       model.hide[lv.dark || smokeActive ? 'lantern' : 'shadow'] += 1;
-      if (run.hides === HIDES_TO_LEARN && (isEndless() || lv.index + 1 < LEVELS.length)) {
+      if (run.hides === HIDES_TO_LEARN && (isEndless() || lv.index + 1 < STORY.length)) {
         sfx.learn();
         announce('You slipped away. The guards are starting to notice you hide in the dark.', 'warn');
       } else {
@@ -505,7 +509,7 @@
     run.score += gained;
     run.stars += earned;
     run.phase = 'cleared';
-    const isLast = endless ? lv.depth >= run.total : lv.index + 1 >= LEVELS.length;
+    const isLast = endless ? lv.depth >= run.total : lv.index + 1 >= STORY.length;
     saveBestIfHigher(run.score);
     lastHeat = snapshotHeat();
     sfx.clear();
@@ -570,7 +574,7 @@
       actions = [goOn, { label: 'AI report', run: () => showAiReport([goOn, menu]) }, menu];
     } else {
       body = isLast
-        ? `+${gained} points\nFinal score: ${run.score}\nStars: ${run.stars} of ${(endless ? run.total : LEVELS.length) * 3}${badgeNote}`
+        ? `+${gained} points\nFinal score: ${run.score}\nStars: ${run.stars} of ${(endless ? run.total : STORY.length) * 3}${badgeNote}`
         : `+${gained} points\nScore: ${run.score}`;
       actions = isLast
         ? (endless ? endActions('Play again', isDaily() ? startDaily : startEndless) : endActions())
@@ -684,7 +688,7 @@
     ui.levelCount.textContent = isDaily() ? 'Daily challenge'
       : isEndless()
       ? `Level ${lv.depth} of ${run.total} · ${lv.skillLabel} AI`
-      : `Level ${lv.index + 1} of ${LEVELS.length}`;
+      : `Level ${lv.index + 1} of ${STORY.length}`;
     ui.lives.innerHTML = Array.from({ length: MAX_LIVES }, (_, i) =>
       `<span class="life${i < run.lives ? '' : ' lost'}">${LANTERN_SVG}</span>`
     ).join('');
@@ -936,7 +940,7 @@
       title: lv.def.name,
       body: (isEndless()
         ? `Level ${lv.depth} of ${run.total}. ${lv.def.intro}\n\nAfter a few moves, a no-entry sign marks the tile the AI expects you to step on. Avoid it for bonus points.`
-        : `Level ${lv.index + 1} of ${LEVELS.length}. ${lv.def.intro}`) +
+        : `Level ${lv.index + 1} of ${STORY.length}. ${lv.def.intro}`) +
         (lv.learned ? '\n\nThe guards have learned that you hide in the dark. When they lose you, they will check the dark tiles nearby.' : ''),
       goals: [['Escape', false], ['Grab every coin', false], ['Never get caught', false]],
       actions: [{ label: 'Go', primary: true, run: () => { hideOverlay(); announce('Swipe or use the arrows.', ''); } }],
@@ -1064,7 +1068,7 @@
       const direct = () => setTimeout(() => resolve(generateLevel(seed, depth, skill)), 30);
       if (!window.Worker) { direct(); return; }
       try {
-        if (!genWorker) genWorker = new Worker('gen-worker.js?v=20');
+        if (!genWorker) genWorker = new Worker('gen-worker.js?v=22' + (DEMO ? '&demo=1' : ''));
         const w = genWorker;
         const timer = setTimeout(() => { w.terminate(); genWorker = null; direct(); }, 20000);
         w.onmessage = (e) => { clearTimeout(timer); resolve(e.data); };

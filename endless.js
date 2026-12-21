@@ -94,7 +94,8 @@ function openNeighbours(grid, r, c) {
 // ---------------------------------------------------------------------------
 // Director: how hard should the next level be?
 // ---------------------------------------------------------------------------
-const BOSS_DEPTH = 5;
+// The boss is the last level of an AI run: depth 5, or depth 3 in the short demo (?demo=1).
+const BOSS_DEPTH = (typeof location !== 'undefined' && /[?&]demo=1/.test(location.search)) ? 3 : 5;
 
 const Director = {
   START_SKILL: 0.35,
