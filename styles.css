@@ -1912,3 +1912,12 @@ kbd {
 }
 .b-more:hover { background: rgba(125, 211, 252, 0.12); }
 @media (max-width: 599px) { .b-more { margin-top: 4px; min-height: 32px; padding: 4px 10px; } .b-guess { margin-top: 4px; } }
+
+/* Smaller, calmer path numbers so the guard and the player stay the main things on the board. */
+.tile .bdot {
+  width: 34%;
+  height: 34%;
+  font-size: clamp(0.5rem, calc(var(--cell) * 0.22), 0.7rem);
+  opacity: 0.9;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+}
