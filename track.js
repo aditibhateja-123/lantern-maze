@@ -5,28 +5,15 @@
 window.Track = (() => {
   'use strict';
 
-  // Some browsers and in-app viewers block storage. Never let that stop the game.
-  const mem = new Map();
-  const store = {
-    get(k) {
-      try { const v = localStorage.getItem(k); if (v !== null) return v; } catch (e) { /* blocked */ }
-      return mem.has(k) ? mem.get(k) : null;
-    },
-    set(k, v) {
-      mem.set(k, String(v));
-      try { localStorage.setItem(k, v); } catch (e) { /* blocked */ }
-    },
-  };
-
   const NAME_KEY = 'lanternmaze_name';
   const PLAYER_KEY = 'lanternmaze_player';
 
   const randomId = () => Math.random().toString(36).slice(2, 10);
 
-  let player = store.get(PLAYER_KEY);
+  let player = localStorage.getItem(PLAYER_KEY);
   if (!player) {
     player = randomId();
-    store.set(PLAYER_KEY, player);
+    localStorage.setItem(PLAYER_KEY, player);
   }
   const session = randomId(); // one per page load
 
@@ -38,7 +25,7 @@ window.Track = (() => {
   };
 
   function name() {
-    return store.get(NAME_KEY) || '';
+    return localStorage.getItem(NAME_KEY) || '';
   }
 
   function setName(value) {
@@ -46,9 +33,9 @@ window.Track = (() => {
     // A different name on the same phone is a different person, so give them their own row.
     if (clean && clean !== name()) {
       player = randomId();
-      store.set(PLAYER_KEY, player);
+      localStorage.setItem(PLAYER_KEY, player);
     }
-    if (clean) store.set(NAME_KEY, clean);
+    if (clean) localStorage.setItem(NAME_KEY, clean);
     return clean;
   }
 
