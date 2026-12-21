@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Lantern Maze" />
   <title>Lantern Maze</title>
-  <link rel="stylesheet" href="styles.css?v=22" />
+  <link rel="stylesheet" href="styles.css?v=23" />
 </head>
 <body>
   <main class="app">
@@ -28,9 +28,13 @@
         <li><span class="swatch sw-exit" aria-hidden="true"></span><span><strong>Get to the door</strong> to reach the next level.</span></li>
         <li><span class="swatch sw-seen" aria-hidden="true"></span><span><strong>Red tiles:</strong> a guard can see you there.</span></li>
         <li><span class="swatch sw-shadow" aria-hidden="true"></span><span><strong>Dark stripes:</strong> hide here. Guards can't see you.</span></li>
-        <li><span class="swatch sw-out" aria-hidden="true"></span><span><strong>Blow out the lantern</strong> to hide anywhere for 5 steps. You'll barely see.</span></li>
+        <li><span class="swatch sw-out" aria-hidden="true"></span><span><strong>Blow out the lantern</strong> to hide anywhere: guards can't see you, but you only see the tiles touching you.</span></li>
         <li><span class="swatch sw-coin" aria-hidden="true"></span><span><strong>Coins</strong> give you points.</span></li>
       </ul>
+
+      <p class="rules"><strong>Blow-out rule:</strong> you get <strong>5 dark steps per level</strong>. Only steps taken with the lantern out use them up. It costs no turn, you can relight any time, and it relights itself when the 5 steps are gone.</p>
+
+      <p class="rules"><strong>Controls:</strong> swipe, tap a tile next to you, or use the arrow buttons (keys: arrows or WASD). <strong>Blow out</strong> button or the Space key puts the lantern out or lights it again.</p>
 
       <p class="rules">Guards move when you move. A guard that spots you calls the others. You have <strong>3 lives</strong> and can earn up to <strong>3 stars</strong> per level: escape, grab every coin, never get caught.</p>
 
@@ -147,11 +151,11 @@
     </div>
   </main>
 
-  <script src="track.js?v=22"></script>
-  <script src="levels.js?v=22"></script>
-  <script src="ai.js?v=22"></script>
-  <script src="solver.js?v=22"></script>
-  <script src="endless.js?v=22"></script>
-  <script src="game.js?v=22"></script>
+  <script src="track.js?v=23"></script>
+  <script src="levels.js?v=23"></script>
+  <script src="ai.js?v=23"></script>
+  <script src="solver.js?v=23"></script>
+  <script src="endless.js?v=23"></script>
+  <script src="game.js?v=23"></script>
 </body>
 </html>

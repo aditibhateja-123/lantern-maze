@@ -931,7 +931,7 @@
     if (!localStorage.getItem('lanternmaze_tips')) {
       showOverlay({
         title: 'Quick tips',
-        body: '1. Swipe or tap the arrows to move. Guards move after you.\n2. Get to the glowing door.\n3. Red stripes mean a guard sees you. Hide in dark stripes.',
+        body: '1. Swipe or tap the arrows to move. Guards move after you.\n2. Get to the glowing door.\n3. Red stripes mean a guard sees you. Hide in dark stripes.\n4. Blow out the lantern (Blow out button or Space) to hide anywhere. You get 5 dark steps per level; only steps taken in the dark use them up.',
         actions: [{ label: 'Got it', primary: true, run: () => { localStorage.setItem('lanternmaze_tips', '1'); showLevelIntro(); } }],
       });
       return;
@@ -1068,7 +1068,7 @@
       const direct = () => setTimeout(() => resolve(generateLevel(seed, depth, skill)), 30);
       if (!window.Worker) { direct(); return; }
       try {
-        if (!genWorker) genWorker = new Worker('gen-worker.js?v=22' + (DEMO ? '&demo=1' : ''));
+        if (!genWorker) genWorker = new Worker('gen-worker.js?v=23' + (DEMO ? '&demo=1' : ''));
         const w = genWorker;
         const timer = setTimeout(() => { w.terminate(); genWorker = null; direct(); }, 20000);
         w.onmessage = (e) => { clearTimeout(timer); resolve(e.data); };
